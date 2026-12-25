@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&amp;family=Jua&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <button id="ticker" class="ticker" type="button" hidden>
@@ -75,7 +75,10 @@
       <label>마감일<input id="eDue" type="date"></label>
       <div class="row wrap" id="chips"></div>
     </div>
-    <label id="eImpRow" class="chk"><input id="eImp" type="checkbox"> 중요한 일</label>
+    <div id="eMarks" class="marks">
+      <label class="chk"><input id="eImp" type="checkbox"> 중요한 일</label>
+      <label class="chk" title="날짜는 남기고 알림, 마감 임박, D-day에서 뺍니다"><input id="eQuiet" type="checkbox"> 마감 표시하지 않기</label>
+    </div>
     <label id="eNoteRow">메모<textarea id="eNote" rows="2" maxlength="5000"></textarea></label>
     <div class="row">
       <button id="eDel" class="danger" type="button">삭제</button><span class="grow"></span>
@@ -122,6 +125,6 @@
   <div class="row end"><button data-close type="button">닫기</button></div>
 </dialog>
 <noscript>이 플래너는 JavaScript가 필요합니다.</noscript>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

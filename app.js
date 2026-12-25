@@ -46,7 +46,7 @@ function clean(raw) {
     if (v.gone) { out[id] = { gone: true, at: v.at }; continue; }
     if (typeof v.title !== 'string' || typeof v.type !== 'string') continue;
     const base = { title: v.title, done: !!v.done, at: v.at, made: Number(v.made) || 0 };
-    if (v.type === 'task') out[id] = { type: 'task', ...base, due: validDate(v.due) ? v.due : '', imp: !!v.imp, note: String(v.note || ''), doneAt: Number(v.doneAt) || 0 };
+    if (v.type === 'task') out[id] = { type: 'task', ...base, due: validDate(v.due) ? v.due : '', imp: !!v.imp, quiet: !!v.quiet, note: String(v.note || ''), doneAt: Number(v.doneAt) || 0 };
     else if (v.type === 'goal' && ['year', 'month', 'week'].includes(v.span)) out[id] = { type: 'goal', ...base, span: v.span, key: String(v.key) };
     else if (v.type === 'memo') out[id] = { type: 'memo', ...base, note: String(v.note || '') };
     else if (!['task', 'goal'].includes(v.type)) out[id] = v; // 더 새로운 버전이 만든 항목은 지우지 않고 보존
@@ -108,7 +108,9 @@ function toast(msg, label, fn) {
   t.replaceChildren(h('span', {}, msg), ...(label ? [h('button', { type: 'button', onclick: () => { t.hidden = true; fn(); } }, label)] : []));
   t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
-function tone(t) { if (t.done || !t.due) return ''; const n = until(t.due); return n <= 0 ? 'late' : n <= 3 ? 'soon' : ''; }
+// '마감 표시하지 않기'를 켠 일은 날짜만 남고 알림·마감 임박·D-day에서 빠짐
+const hasDue = t => !!t.due && !t.quiet;
+function tone(t) { if (t.done || !hasDue(t)) return ''; const n = until(t.due); return n <= 0 ? 'late' : n <= 3 ? 'soon' : ''; }
 function dday(t) { const n = until(t.due); return n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`; }
 
 function row(x, showDate = true, ns = '') {
@@ -122,7 +124,7 @@ function row(x, showDate = true, ns = '') {
     h('button', { type: 'button', 'data-f': ns + 'b' + x.id, onclick: () => openEdit(x.id) }, x.title, x.note ? h('small', {}, x.note.split('\n')[0]) : null),
     x.imp && !x.done ? h('span', { class: 'star' }, '중요') : null,
     task && x.done && x.doneAt && view === 'tasks' ? h('span', { class: 'tag', title: x.due ? `마감 ${x.due}` : null }, `${md(new Date(x.doneAt))} 완료`) :
-    task && showDate && x.due ? h('span', { class: 'tag ' + tone(x), title: x.due }, x.done ? md(parse(x.due)) : dday(x)) : null);
+    task && showDate && x.due ? h('span', { class: 'tag ' + tone(x), title: x.due }, x.done || x.quiet ? md(parse(x.due)) : dday(x)) : null);
 }
 const list = (xs, empty, showDate) => xs.length ? h('ul', {}, xs.map(x => row(x, showDate))) : h('p', { class: 'empty' }, empty);
 
@@ -189,7 +191,7 @@ function doneGroups(xs) {
 const views = {
   today() {
     const t = today(), open = tasks().filter(x => !x.done);
-    const soon = open.filter(x => x.due && until(x.due) <= 7), imp = open.filter(x => x.imp);
+    const soon = open.filter(x => hasDue(x) && until(x.due) <= 7), imp = open.filter(x => x.imp);
     const late = soon.filter(x => until(x.due) < 0).length, now = soon.filter(x => x.due === iso(t)).length;
     const days = Array.from({ length: 14 }, (_, i) => plus(t, i));
     return [
@@ -198,7 +200,7 @@ const views = {
       h('section', { class: 'card' },
         h('div', { class: 'cardh' }, h('h2', {}, '앞으로 2주 마감'), h('div', { class: 'key' }, h('span', {}, h('i', { class: 'dot imp' }), '중요'), h('span', {}, h('i', { class: 'dot' }), '일반'))),
         h('div', { class: 'flow' }, days.map((d, i) => {
-          const s = iso(d), xs = open.filter(x => x.due === s).sort((a, b) => a.imp - b.imp);
+          const s = iso(d), xs = open.filter(x => hasDue(x) && x.due === s).sort((a, b) => a.imp - b.imp);
           return h('button', { type: 'button', class: i ? '' : 'now', title: xs.map(x => x.title).join('\n') || '마감 없음', 'aria-label': `${md(d)} 마감 ${xs.length}개, 이 날짜로 할 일 추가`, onclick: () => pickDay(s) },
             xs.length > 4 ? h('span', {}, `+${xs.length - 4}`) : null, xs.slice(-4).map(x => h('i', { class: 'dot' + (x.imp ? ' imp' : '') })), h('b', {}, String(d.getDate())), dow(d));
         }))),
@@ -305,7 +307,7 @@ function route() {
 let alertDays = [0, 1, 3, 7].includes(Number(localStorage.getItem(K_DAYS) ?? 3)) ? Number(localStorage.getItem(K_DAYS) ?? 3) : 3;
 let folded = { day: '', ids: [] }, opened = ''; // '' | 'auto' | 'manual'
 try { const f = JSON.parse(localStorage.getItem(K_FOLD)); if (f && Array.isArray(f.ids)) folded = f; } catch { /* 저장된 값이 없으면 펼침 */ }
-const alerts = () => tasks().filter(x => !x.done && x.due && until(x.due) <= alertDays);
+const alerts = () => tasks().filter(x => !x.done && hasDue(x) && until(x.due) <= alertDays);
 function renderAlerts() {
   const xs = alerts(), n = xs.length;
   if (opened === 'auto' && !n) opened = '';
@@ -332,12 +334,12 @@ $('alertDays').addEventListener('change', e => { opened = 'manual'; alertDays = 
 let news = [], newsId = '', newsSig = '', flow = null, held = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function headline(x) {
-  if (!x.due) return ' 중요한 일로 표시했습니다';
+  if (!hasDue(x)) return ' 중요한 일로 표시했습니다';
   const n = until(x.due);
   return n < 0 ? ` 마감이 ${-n}일 지났습니다` : n === 0 ? ' 오늘이 마감입니다' : n <= 14 ? ` 마감까지 ${n}일 남았습니다` : ` ${md(parse(x.due))} 마감입니다`;
 }
 function renderTicker() {
-  news = tasks().filter(x => !x.done && (x.imp || (x.due && until(x.due) <= alertDays)));
+  news = tasks().filter(x => !x.done && (x.imp || (hasDue(x) && until(x.due) <= alertDays)));
   $('ticker').hidden = !news.length;
   const sig = JSON.stringify(news.map(x => [x.id, x.title, headline(x), x.imp]));
   if (sig === newsSig) return; // 내용이 같으면 흐르던 글자를 끊지 않음
@@ -346,7 +348,7 @@ function renderTicker() {
 }
 function showNews(i) {
   const x = news[i]; newsId = x.id;
-  const urgent = x.due && until(x.due) <= alertDays, tail = headline(x);
+  const urgent = hasDue(x) && until(x.due) <= alertDays, tail = headline(x);
   $('tkTag').textContent = urgent ? (until(x.due) < 0 ? '기한 지남' : '마감 임박') : '중요';
   $('tkTag').classList.toggle('urgent', !!urgent);
   $('tkText').replaceChildren(h('b', {}, x.title), tail);
@@ -397,13 +399,14 @@ function showForm(id, x) {
   $('eTitleL').textContent = id ? '제목' : '무엇을 해야 하나요?';
   $('eSave').textContent = id ? '저장' : '추가';
   $('eDel').hidden = !id;
-  for (const r of ['eDueRow', 'eNoteRow', 'eImpRow']) $(r).hidden = !t;
-  $('eTitle').value = x.title; $('eDue').value = x.due || ''; $('eNote').value = x.note || ''; $('eImp').checked = !!x.imp;
+  for (const r of ['eDueRow', 'eNoteRow', 'eMarks']) $(r).hidden = !t;
+  $('eTitle').value = x.title; $('eDue').value = x.due || ''; $('eNote').value = x.note || ''; $('eImp').checked = !!x.imp; $('eQuiet').checked = !!x.quiet;
   drawChips(); $('edit').showModal(); if (!id) $('eTitle').focus();
 }
 function openEdit(id) { const x = items[id]; if (x && !x.gone) showForm(id, x); }
 function openAdd(due = '') { showForm(null, { type: 'task', title: '', due }); }
 function drawChips() {
+  $('eQuiet').disabled = !$('eDue').value; // 마감일이 있을 때만 고를 수 있음
   const t = today(), opts = [['오늘', iso(t)], ['내일', iso(plus(t, 1))], ['일주일 뒤', iso(plus(t, 7))], ['날짜 없음', '']];
   $('chips').replaceChildren(...opts.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String($('eDue').value === v), onclick: () => { $('eDue').value = v; drawChips(); } }, n)));
 }
@@ -411,7 +414,7 @@ $('eDue').addEventListener('input', drawChips);
 $('addBtn').addEventListener('click', () => view === 'memo' ? openMemo(null) : openAdd());
 $('editForm').addEventListener('submit', e => {
   e.preventDefault(); const title = $('eTitle').value.trim(); if (!title) return;
-  const fields = { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked };
+  const fields = { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked, quiet: !!$('eDue').value && $('eQuiet').checked };
   $('edit').close();
   if (!editing) { put(newId(), { type: 'task', ...fields, done: false, doneAt: 0, made: Date.now() }); return toast('할 일을 추가했습니다.'); }
   const x = items[editing];

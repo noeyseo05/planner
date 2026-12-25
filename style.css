@@ -253,3 +253,6 @@ nav{overflow-x:auto;scrollbar-width:none}
 .done-group summary::after{content:"";width:8px;height:8px;border:solid var(--sub);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
 .done-group[open] summary::after{transform:translateY(2px) rotate(-135deg)}
 .done-group[open] summary{margin-bottom:8px}
+/* 할 일 창의 표시 옵션 */
+.marks{display:flex;flex-wrap:wrap;gap:10px 22px}.marks[hidden]{display:none}.marks .chk{margin:0}
+.chk:has(:disabled){opacity:.45}.chk :disabled,.chk:has(:disabled){cursor:not-allowed}
