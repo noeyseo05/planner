@@ -277,3 +277,5 @@ dialog label.days{display:flex;align-items:center;gap:8px;font-size:15px;color:v
 .more-panel:has(#homeView:not([hidden])){width:min(290px,calc(100vw - 32px));box-sizing:border-box}
 .steps-list{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.5}.steps-list li::marker{color:var(--acc);font-weight:700}
 .more-panel .hint{margin:4px 0 0}
+/* 보기 전환 버튼: 위쪽 탭과 같은 글꼴 */
+.seg button{font-family:var(--head);font-size:16px;font-weight:400;letter-spacing:.01em;padding:7px 15px}
