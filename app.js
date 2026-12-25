@@ -13,11 +13,12 @@ function applyTheme(t) {
   document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === name)));
 }
 applyTheme(localStorage.getItem(K_THEME));
-function showThemes(open) { $('themePanel').hidden = !open; $('themeBtn').setAttribute('aria-expanded', String(open)); }
-$('themeBtn').addEventListener('click', () => showThemes($('themePanel').hidden));
+function showMore(open) { $('morePanel').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); }
+$('moreBtn').addEventListener('click', () => showMore($('morePanel').hidden));
 document.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(K_THEME, b.dataset.themePick); applyTheme(b.dataset.themePick); }));
-document.addEventListener('pointerdown', e => { if (!$('themes').contains(e.target)) showThemes(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('themePanel').hidden) { showThemes(false); $('themeBtn').focus(); } });
+$('moreSync').addEventListener('click', () => { showMore(false); openSettings(); });
+document.addEventListener('pointerdown', e => { if (!$('more').contains(e.target)) showMore(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('morePanel').hidden) { showMore(false); $('moreBtn').focus(); } });
 
 /* ---------- 날짜 ---------- */
 const DOW = ['월', '화', '수', '목', '금', '토', '일'];
@@ -410,7 +411,8 @@ function sync() {
 }
 function syncSoon() { if (!token) return; clearTimeout(timer); timer = setTimeout(sync, 1500); }
 
-$('syncBtn').addEventListener('click', () => { setStatus(status, bad); $('settings').showModal(); });
+function openSettings() { setStatus(status, bad); $('settings').showModal(); }
+$('syncBtn').addEventListener('click', openSettings);
 $('tokenForm').addEventListener('submit', async e => {
   e.preventDefault(); const t = $('token').value.trim(), btn = e.submitter; if (!t) return;
   $('tokenErr').textContent = ''; if (btn) btn.disabled = true;

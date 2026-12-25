@@ -137,10 +137,10 @@ nav a{padding:6px 11px;font-size:16px}h1{font-size:28px}.head h1{width:100%}
 /* 펼침 메뉴 */
 .menu{display:flex;align-items:center;background:var(--card);border-radius:999px;min-width:0}
 #menuBtn{width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--acc);flex:none;display:grid;place-content:center;gap:4px}
-#menuBtn i{display:block;width:19px;height:2.5px;border-radius:2px;background:var(--on);transition:transform .3s,opacity .2s}
-.open #menuBtn i:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
-.open #menuBtn i:nth-child(2){opacity:0}
-.open #menuBtn i:nth-child(3){transform:translateY(-6.5px) rotate(-45deg)}
+#menuBtn svg{grid-area:1/1;color:var(--on);transition:transform .3s,opacity .2s}
+#menuBtn .ic-x{opacity:0;transform:rotate(-90deg) scale(.6)}
+.open #menuBtn .ic-cal{opacity:0;transform:rotate(90deg) scale(.6)}
+.open #menuBtn .ic-x{opacity:1;transform:none}
 .slide{display:grid;grid-template-columns:0fr;min-width:0;transition:grid-template-columns .38s cubic-bezier(.22,1,.36,1)}
 .open .slide{grid-template-columns:1fr}
 nav{width:auto;min-width:0;overflow:hidden;padding:5px 0;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .38s;justify-content:flex-start}
@@ -148,7 +148,7 @@ nav a{flex:none}nav a:first-child{margin-left:6px}nav a:last-child{margin-right:
 nav a:focus-visible{outline-offset:-2px}
 .open nav{opacity:1;visibility:visible;transition:opacity .25s .08s}
 @media(max-width:600px){.top{flex-wrap:nowrap}.menu.open+.right{display:none}nav a{padding:6px 10px}}
-@media(prefers-reduced-motion:reduce){.slide,nav,.open nav,#menuBtn i{transition:none}}
+@media(prefers-reduced-motion:reduce){.slide,nav,.open nav,#menuBtn svg{transition:none}}
 @media(max-width:360px){nav a{padding:6px 7px;font-size:15px}}
 
 /* 마감 알림 */
@@ -195,11 +195,13 @@ body{padding-bottom:120px}
 progress,progress::-webkit-progress-bar{background:var(--line)}
 .menu{box-shadow:0 0 0 1px var(--line)}
 .cell.out .pill:not(.late,.soon,.done){background:var(--line)}
-/* 테마 선택 */
-.themes{position:fixed;left:max(20px,calc((100vw - 1180px)/2 + 20px));bottom:max(24px,env(safe-area-inset-bottom));z-index:2}
-#themeBtn{width:50px;height:50px;padding:0;display:grid;place-items:center;color:var(--acc);box-shadow:0 4px 16px #11131a1f}
-.theme-panel{position:absolute;left:0;bottom:62px;width:204px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:8px;box-shadow:0 8px 28px #11131a2b}
-.theme-panel button{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 12px 7px 8px}
-.theme-panel button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:700}
-.theme-panel button[aria-pressed=true]::after{content:"";width:6px;height:11px;border:solid var(--acc);border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:auto;margin-right:3px}
+/* 메뉴: 테마와 설정 */
+.more{position:fixed;left:max(20px,calc((100vw - 1180px)/2 + 20px));bottom:max(24px,env(safe-area-inset-bottom));z-index:2}
+#moreBtn{width:50px;height:50px;padding:0;display:grid;place-items:center;color:var(--acc);box-shadow:0 4px 16px #11131a1f}
+.more-panel{position:absolute;left:0;bottom:62px;width:216px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:8px;box-shadow:0 8px 28px #11131a2b}
+.more-panel button{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 12px 7px 8px}
+.more-panel button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:700}
+.more-panel button[aria-pressed=true]::after{content:"";width:6px;height:11px;border:solid var(--acc);border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:auto;margin-right:3px}
 .sw{width:26px;height:26px;border-radius:50%;flex:none}.sw.sea{background:#4a6b94}.sw.sage{background:#55755f}
+.more-panel h2{font-size:16px}.more-panel button+h2{margin-top:8px}
+.more-panel .ic{width:26px;padding:2px;box-sizing:border-box;flex:none;color:var(--acc)}
