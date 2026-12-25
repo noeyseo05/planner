@@ -5,6 +5,20 @@ const API = 'https://api.github.com/repos/' + REPO;
 const K_ITEMS = 'planner.items', K_TOKEN = 'planner.token', K_DAYS = 'planner.alertDays', K_FOLD = 'planner.folded';
 const $ = id => document.getElementById(id);
 
+/* ---------- 테마 ---------- */
+const K_THEME = 'planner.theme';
+function applyTheme(t) {
+  const name = t === 'sage' ? 'sage' : 'sea';
+  document.documentElement.dataset.theme = name;
+  document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === name)));
+}
+applyTheme(localStorage.getItem(K_THEME));
+function showThemes(open) { $('themePanel').hidden = !open; $('themeBtn').setAttribute('aria-expanded', String(open)); }
+$('themeBtn').addEventListener('click', () => showThemes($('themePanel').hidden));
+document.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(K_THEME, b.dataset.themePick); applyTheme(b.dataset.themePick); }));
+document.addEventListener('pointerdown', e => { if (!$('themes').contains(e.target)) showThemes(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('themePanel').hidden) { showThemes(false); $('themeBtn').focus(); } });
+
 /* ---------- 날짜 ---------- */
 const DOW = ['월', '화', '수', '목', '금', '토', '일'];
 const pad = n => String(n).padStart(2, '0');
@@ -430,6 +444,7 @@ addEventListener('hashchange', route);
 addEventListener('online', sync);
 addEventListener('storage', e => {
   if (e.key === K_ITEMS && e.newValue) { items = merge(items, load()); renderRemote(); }
+  if (e.key === K_THEME) applyTheme(e.newValue);
   if (e.key === K_TOKEN) { token = e.newValue || ''; setStatus(''); }
 });
 let shownDay = iso(today());

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&amp;family=Jua&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <button id="ticker" class="ticker" type="button" hidden>
@@ -44,6 +44,16 @@
   </label>
 </section>
 <main id="main"></main>
+<div id="themes" class="themes">
+  <div id="themePanel" class="theme-panel" role="group" aria-labelledby="themeH" hidden>
+    <h2 id="themeH">테마</h2>
+    <button type="button" data-theme-pick="sea" aria-pressed="false"><i class="sw sea" aria-hidden="true"></i>안개 바다</button>
+    <button type="button" data-theme-pick="sage" aria-pressed="false"><i class="sw sage" aria-hidden="true"></i>숲 세이지</button>
+  </div>
+  <button id="themeBtn" type="button" aria-label="테마 바꾸기" aria-expanded="false" aria-controls="themePanel">
+    <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.300-1-1.600-1-2.700 0-1 .800-1.800 1.900-1.800H17a4 4 0 0 0 4-4C21 6.200 17 3 12 3z"/><path d="M7.500 12h.01M9.500 7.800h.01M14.500 7.500h.01"/></svg>
+  </button>
+</div>
 <button id="addBtn" class="fab primary" type="button"><span aria-hidden="true">+</span> 할 일 추가</button>
 <div id="toast" class="toast" role="status" hidden></div>
 
@@ -93,6 +103,6 @@
   <div class="row end"><button data-close type="button">닫기</button></div>
 </dialog>
 <noscript>이 플래너는 JavaScript가 필요합니다.</noscript>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
