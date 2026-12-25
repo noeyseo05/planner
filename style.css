@@ -1,9 +1,9 @@
 :root{color-scheme:light dark;
---bg:#fff;--card:#fff;--ink:#11131a;--sub:#4b5162;--line:#e3e6ec;--soft:#f4f5f8;--alert:#d02f44;--acc:#4a6b94;--on:#fff;--bad:#b0263a;--badbg:#fbe6e9;--warn:#765000;--warnbg:#ffefc4;
---week:#8098ba;--month:#6d9fa3;--year:#9a95b8;--head:Jua,"Gothic A1","Malgun Gothic",sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#0b0c10;--card:#14161c;--ink:#ecedf1;--sub:#a3a8b8;--line:#2b303d;--soft:#1e212a;--alert:#d02f44;--acc:#a3bad6;--on:#14161c;--bad:#ff9fab;--badbg:#48202a;--warn:#f6d58a;--warnbg:#4a3c1f;--week:#8fa9cb;--month:#7fb3b6;--year:#aba6cc}}
-:root[data-theme=sage]{--acc:#55755f;--week:#8aa893;--month:#bfa873;--year:#869fae}
-@media(prefers-color-scheme:dark){:root[data-theme=sage]{--acc:#a5c0ad;--week:#93b39d;--month:#cbb582;--year:#9ab2c0}}
+--bg:#fff;--card:#fff;--ink:#11131a;--sub:#4b5162;--line:#e3e6ec;--soft:#f4f5f8;--alert:#b84a5a;--acc:#4a6b94;--on:#fff;--bad:#9e3c4c;--badbg:#f8eaec;--warn:#6f5520;--warnbg:#f7f0dc;--star:#7b55a0;--starbg:#f1ebf6;
+--week:#8098ba;--month:#6d9fa3;--year:#b3a07c;--head:Jua,"Gothic A1","Malgun Gothic",sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0c10;--card:#14161c;--ink:#ecedf1;--sub:#a3a8b8;--line:#2b303d;--soft:#1e212a;--alert:#b84a5a;--acc:#a3bad6;--on:#14161c;--bad:#eda3ad;--badbg:#3b2328;--warn:#dcc48c;--warnbg:#352e1e;--star:#c3a9e0;--starbg:#2e2640;--week:#8fa9cb;--month:#7fb3b6;--year:#c4b48f}}
+:root[data-theme=sage]{--alert:#b2503f;--bad:#984232;--badbg:#f7ebe7;--star:#80568c;--starbg:#f3ebf5;--acc:#55755f;--week:#8aa893;--month:#bfa873;--year:#869fae}
+@media(prefers-color-scheme:dark){:root[data-theme=sage]{--bad:#eaa898;--badbg:#3a2620;--star:#cfaad8;--starbg:#33263a;--acc:#a5c0ad;--week:#93b39d;--month:#cbb582;--year:#9ab2c0}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0 auto;max-width:1180px;padding:16px max(20px,env(safe-area-inset-right)) 80px max(20px,env(safe-area-inset-left));background:var(--bg);color:var(--ink);font:16px/1.5 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -40,7 +40,7 @@ nav a[aria-current]{background:var(--ink);color:var(--bg);font-weight:600}
 .item>button:hover{text-decoration:underline;text-underline-offset:3px}
 .item small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .done>button{color:var(--sub);text-decoration:line-through}
-.star{color:var(--acc);font-weight:700;font-size:13px;flex:none}
+.star{color:var(--star);font-weight:700;font-size:13px;flex:none}
 .tag{font-size:13px;padding:1px 8px;border-radius:5px;background:var(--soft);color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
 .tag.late,.pill.late{background:var(--badbg);color:var(--bad)}.tag.soon,.pill.soon{background:var(--warnbg);color:var(--warn)}
 .flow{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
@@ -155,8 +155,8 @@ nav a:focus-visible{outline-offset:-2px}
 .top{margin-bottom:22px}
 .right{display:flex;align-items:center;gap:10px;min-width:0;margin-left:auto}
 .bell{position:relative;width:48px;height:48px;padding:0;display:grid;place-items:center;flex:none;overflow:visible}
-.badge{position:absolute;top:-5px;right:-5px;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:var(--alert);color:#fff;font-size:14px;font-weight:700;line-height:24px;text-align:center;font-variant-numeric:tabular-nums}
-.alerts{margin-bottom:28px;border:2px solid var(--alert)}
+.badge{position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;padding:0 5px;border-radius:999px;background:var(--alert);color:#fff;font-size:12px;font-weight:700;line-height:21px;text-align:center;font-variant-numeric:tabular-nums}
+.alerts{margin-bottom:28px;border:1px solid color-mix(in srgb,var(--alert) 40%,var(--line))}
 .alerts .cardh{align-items:center}
 .alerts #fold{padding:4px 14px;font-size:14px}
 #alertList{max-height:290px;overflow:auto}
@@ -176,8 +176,9 @@ body{padding-bottom:120px}
 .ticker:hover .tk-text b{text-decoration:underline;text-underline-offset:3px}
 .ticker:focus-visible{outline-offset:-3px}
 .ticker svg{flex:none;color:var(--sub)}
-.tk-tag{flex:none;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700;background:var(--acc);color:var(--on)}
-.tk-tag.urgent{background:var(--alert);color:#fff}
+.tk-tag{flex:none;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;background:var(--starbg);color:var(--star)}
+.tk-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.tk-tag.urgent{background:var(--badbg);color:var(--bad)}
 .tk-box{flex:1;min-width:0;overflow:hidden}
 .tk-box.over{mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 22px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 22px),transparent)}
 .tk-box.over .tk-text{padding-left:10px}
@@ -205,3 +206,6 @@ progress,progress::-webkit-progress-bar{background:var(--line)}
 .sw{width:26px;height:26px;border-radius:50%;flex:none}.sw.sea{background:#4a6b94}.sw.sage{background:#55755f}
 .more-panel h2{font-size:16px}.more-panel button+h2{margin-top:8px}
 .more-panel .ic{width:26px;padding:2px;box-sizing:border-box;flex:none;color:var(--acc)}
+/* 중요한 일은 테마 색과 다른 색으로 */
+.dot.imp,.key .dot.imp{background:var(--star);border-color:var(--star)}
+.pill.imp:not(.late,.soon,.done),.cell.out .pill.imp:not(.late,.soon,.done){background:var(--starbg);color:var(--star)}
