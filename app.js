@@ -13,13 +13,35 @@ function applyTheme(t) {
   document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === name)));
 }
 applyTheme(localStorage.getItem(K_THEME));
-function showThemeView(on) { $('themeView').hidden = !on; $('moreRoot').hidden = on; }
-function showMore(open) { showThemeView(false); $('morePanel').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); }
+function showView(id) { for (const v of ['moreRoot', 'themeView', 'homeView']) $(v).hidden = v !== id; }
+function showMore(open) { showView('moreRoot'); $('morePanel').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); }
 $('moreBtn').addEventListener('click', () => showMore($('morePanel').hidden));
 document.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(K_THEME, b.dataset.themePick); applyTheme(b.dataset.themePick); }));
-$('moreTheme').addEventListener('click', () => { showThemeView(true); $('themeBack').focus(); });
-$('themeBack').addEventListener('click', () => { showThemeView(false); $('moreTheme').focus(); });
+$('moreTheme').addEventListener('click', () => { showView('themeView'); $('themeBack').focus(); });
+$('themeBack').addEventListener('click', () => { showView('moreRoot'); $('moreTheme').focus(); });
 $('moreSync').addEventListener('click', () => { showMore(false); openSettings(); });
+// 홈 화면에 추가: 브라우저가 지원하면 설치 창을 바로 띄우고, 아니면 기기에 맞는 방법을 안내
+let installer = null;
+const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function homeGuide() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return {
+    steps: ['Safari로 이 페이지를 엽니다.', '공유 버튼(위쪽 화살표가 있는 네모)을 누릅니다. 안 보이면 ⋯ 버튼 안에 있습니다.', "'홈 화면에 추가'를 누릅니다."],
+    note: '홈 화면에서 처음 열면 GitHub 연결을 한 번 더 해야 합니다.' };
+  if (/Android/.test(ua)) return { steps: ['Chrome으로 이 페이지를 엽니다.', '오른쪽 위 ⋮ 버튼을 누릅니다.', "'홈 화면에 추가'를 누릅니다."] };
+  return { steps: ['Chrome이나 Edge로 이 페이지를 엽니다.', '주소창 오른쪽의 설치 아이콘을 누릅니다.', "'설치'를 누릅니다."], note: '폰에서는 폰으로 이 페이지를 열어 추가하세요.' };
+}
+$('moreHome').hidden = asApp();
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
+addEventListener('appinstalled', () => { installer = null; $('moreHome').hidden = true; showMore(false); toast('홈 화면에 추가했습니다.'); });
+$('moreHome').addEventListener('click', () => {
+  if (installer) { const p = installer; installer = null; showMore(false); p.prompt(); return; } // 설치 창은 한 번만 띄울 수 있음
+  const g = homeGuide();
+  $('homeSteps').replaceChildren(...g.steps.map(s => h('li', {}, s)));
+  $('homeNote').textContent = g.note || ''; $('homeNote').hidden = !g.note;
+  showView('homeView'); $('homeBack').focus();
+});
+$('homeBack').addEventListener('click', () => { showView('moreRoot'); $('moreHome').focus(); });
 document.addEventListener('pointerdown', e => { if (!$('more').contains(e.target)) showMore(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('morePanel').hidden) { showMore(false); $('moreBtn').focus(); } });
 

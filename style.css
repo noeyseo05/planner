@@ -273,3 +273,7 @@ dialog label.days{display:flex;align-items:center;gap:8px;font-size:15px;color:v
 .log-dialog .empty{padding:8px 26px 26px;margin:0}
 /* 한 줄로 보이는 좁은 화면: 메모 → 중요한 일 & 마감 임박 → 할 일 */
 @media(max-width:860px){.two>.stack{display:contents}.two>.card{order:3}.stack>.card{order:2}.stack>.memo-card{order:1}}
+/* 홈 화면에 추가 안내 */
+.more-panel:has(#homeView:not([hidden])){width:min(290px,calc(100vw - 32px));box-sizing:border-box}
+.steps-list{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.5}.steps-list li::marker{color:var(--acc);font-weight:700}
+.more-panel .hint{margin:4px 0 0}
