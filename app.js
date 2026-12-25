@@ -143,11 +143,12 @@ function goalCard(span, d, title) {
 }
 const pickDay = s => openAdd(s);
 function headNav(span, title, sub) {
+  const [prev, now, next] = { year: ['지난해', '올해', '다음 해'], month: ['지난달', '이번 달', '다음 달'], week: ['지난주', '이번 주', '다음 주'] }[span];
   const go = n => { cursor = n ? shift(span, cursor, n) : today(); render(); };
   return h('div', { class: 'head' }, h('h1', {}, title), sub ? h('span', { class: 'meta' }, sub) : null,
-    h('button', { type: 'button', 'aria-label': '이전', 'data-f': 'prev', onclick: () => go(-1) }, '이전'),
-    h('button', { type: 'button', 'data-f': 'now', onclick: () => go(0) }, { year: '올해', month: '이번 달', week: '이번 주' }[span]),
-    h('button', { type: 'button', 'aria-label': '다음', 'data-f': 'next', onclick: () => go(1) }, '다음'));
+    h('button', { type: 'button', 'data-f': 'prev', onclick: () => go(-1) }, prev),
+    h('button', { type: 'button', 'data-f': 'now', onclick: () => go(0) }, now),
+    h('button', { type: 'button', 'data-f': 'next', onclick: () => go(1) }, next));
 }
 
 /* ---------- 보기 ---------- */
