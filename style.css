@@ -237,3 +237,12 @@ nav{overflow-x:auto;scrollbar-width:none}
 .memo-add{margin-top:10px;padding:6px 14px;font-size:14px}
 .cal-switch{margin-bottom:16px}
 @media(min-width:1000px){.months{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* 이동 버튼: < o > */
+.steps{display:flex;gap:6px;margin-left:auto}
+.step{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:50%}
+.step i{display:block;box-sizing:border-box;width:10px;height:10px;border:solid currentColor;border-width:2px 2px 0 0}
+.step.prev i{transform:translateX(2px) rotate(-135deg)}.step.next i{transform:translateX(-2px) rotate(45deg)}
+.step.now i{width:12px;height:12px;border-width:2px;border-radius:50%}
+@media(max-width:860px){.head.h-week h1,.head.h-month h1,.head.h-year h1{width:auto;white-space:nowrap}}
+@media(max-width:600px){.head.h-week h1{font-size:21px}}
+@media(max-width:360px){.head.h-week h1{font-size:17px}.step{width:36px;height:36px}}

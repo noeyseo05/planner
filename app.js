@@ -146,10 +146,9 @@ const pickDay = s => openAdd(s);
 function headNav(span, title, sub) {
   const [prev, now, next] = { year: ['지난해', '올해', '다음 해'], month: ['지난달', '이번 달', '다음 달'], week: ['지난주', '이번 주', '다음 주'] }[span];
   const go = n => { cursor = n ? shift(span, cursor, n) : today(); render(); };
-  return h('div', { class: 'head' }, h('h1', {}, title), sub ? h('span', { class: 'meta' }, sub) : null,
-    h('button', { type: 'button', 'data-f': 'prev', onclick: () => go(-1) }, prev),
-    h('button', { type: 'button', 'data-f': 'now', onclick: () => go(0) }, now),
-    h('button', { type: 'button', 'data-f': 'next', onclick: () => go(1) }, next));
+  const step = (f, name, n) => h('button', { type: 'button', class: 'step ' + f, 'data-f': f, title: name, 'aria-label': name, onclick: () => go(n) }, h('i', { 'aria-hidden': 'true' }));
+  return h('div', { class: 'head h-' + span }, h('h1', {}, title), sub ? h('span', { class: 'meta' }, sub) : null,
+    h('div', { class: 'steps' }, step('prev', prev, -1), step('now', now, 0), step('next', next, 1)));
 }
 
 // 캘린더 탭: 마지막에 고른 보기(주별/월별)를 기억
