@@ -87,7 +87,7 @@ function toast(msg, label, fn) {
   t.replaceChildren(h('span', {}, msg), ...(label ? [h('button', { type: 'button', onclick: () => { t.hidden = true; fn(); } }, label)] : []));
   t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
-function tone(t) { if (t.done || !t.due) return ''; const n = until(t.due); return n < 0 ? 'late' : n <= 3 ? 'soon' : ''; }
+function tone(t) { if (t.done || !t.due) return ''; const n = until(t.due); return n <= 0 ? 'late' : n <= 3 ? 'soon' : ''; }
 function dday(t) { const n = until(t.due); return n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`; }
 
 function row(x, showDate = true) {
@@ -106,7 +106,7 @@ function goalCard(span, d, title) {
   const prev = goals(span, keyOf(span, shift(span, d, -1))).filter(g => !g.done);
   const last = { year: '작년', month: '지난달', week: '지난주' }[span];
   const current = key === keyOf(span, today());
-  return h('section', { class: 'card' },
+  return h('section', { class: 'card goal ' + span },
     h('div', { class: 'cardh' }, h('h2', {}, title), h('span', { class: 'meta' }, gs.length ? `${done}/${gs.length} 완료` : '')),
     gs.length ? h('progress', { max: gs.length, value: done, 'aria-label': `${title} 진행률` }) : null,
     list(gs, '아직 적은 계획이 없습니다.'),
@@ -189,7 +189,7 @@ const views = {
       })), goalCard('year', cursor, '연간 계획'))];
   }
 };
-const NAMES = { today: '오늘', tasks: '할 일', week: '주', month: '월', year: '연' };
+const NAMES = { today: '오늘', tasks: '할 일', week: '주별', month: '월별', year: '연별' };
 function render() {
   const main = $('main'), f = document.activeElement && document.activeElement.dataset.f;
   const drafts = [...main.querySelectorAll('.add input')].filter(i => i.value).map(i => [i.dataset.f, i.value]);
