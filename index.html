@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eef2f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121917" media="(prefers-color-scheme: dark)">
+<title>플래너</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <nav id="nav" aria-label="보기 전환"></nav>
+  <button id="syncBtn" class="sync" type="button"></button>
+</header>
+<form id="quick" class="quick" autocomplete="off">
+  <input id="qTitle" type="text" maxlength="200" placeholder="할 일 추가" aria-label="할 일" required>
+  <input id="qDue" type="date" aria-label="마감일">
+  <label class="chk"><input id="qImp" type="checkbox"> 중요</label>
+  <button class="primary" type="submit">추가</button>
+</form>
+<main id="main"></main>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<dialog id="edit" aria-labelledby="editH">
+  <form id="editForm" autocomplete="off">
+    <h2 id="editH">할 일 수정</h2>
+    <label>제목<input id="eTitle" type="text" maxlength="200" required></label>
+    <label id="eDueRow">마감일<input id="eDue" type="date"></label>
+    <label id="eNoteRow">메모<textarea id="eNote" rows="4" maxlength="5000"></textarea></label>
+    <label id="eImpRow" class="chk"><input id="eImp" type="checkbox"> 중요한 일</label>
+    <div class="row">
+      <button id="eDel" class="danger" type="button">삭제</button><span class="grow"></span>
+      <button data-close type="button">취소</button><button class="primary" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setH">
+  <h2 id="setH">GitHub 동기화</h2>
+  <p id="setState"></p>
+  <form id="tokenForm" autocomplete="off">
+    <ol>
+      <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 토큰 만들기</a>를 엽니다.</li>
+      <li>Repository access에서 <b>Only select repositories</b>를 고르고 <b>planner-data</b>만 선택합니다.</li>
+      <li>Permissions에서 <b>Contents</b>를 <b>Read and write</b>로 설정합니다.</li>
+      <li>만든 토큰을 아래에 붙여 넣습니다.</li>
+    </ol>
+    <label>토큰<input id="token" type="password" placeholder="github_pat_…" required></label>
+    <p class="hint">토큰은 이 브라우저에만 저장됩니다. 공용 PC에서는 연결하지 마세요.</p>
+    <p id="tokenErr" class="err" role="alert"></p>
+    <button class="primary" type="submit">연결</button>
+  </form>
+  <div id="linked" class="row wrap">
+    <button id="syncNow" class="primary" type="button">지금 동기화</button>
+    <button id="unlink" type="button">연결 해제</button>
+  </div>
+  <h3>백업</h3>
+  <div class="row wrap">
+    <button id="export" type="button">파일로 내보내기</button>
+    <button id="import" type="button">파일에서 가져오기</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <button id="wipe" class="danger" type="button">이 기기 데이터 지우기</button>
+  </div>
+  <div class="row end"><button data-close type="button">닫기</button></div>
+</dialog>
+<noscript>이 플래너는 JavaScript가 필요합니다.</noscript>
+<script src="app.js"></script>
+</body>
+</html>

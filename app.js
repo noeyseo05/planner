@@ -1,0 +1,343 @@
+'use strict';
+// 일정 데이터는 이 공개 저장소가 아니라 아래의 비공개 저장소에 저장됩니다.
+const REPO = 'noeyseo05/planner-data', FILE = 'data.json';
+const API = 'https://api.github.com/repos/' + REPO;
+const K_ITEMS = 'planner.items', K_TOKEN = 'planner.token';
+const $ = id => document.getElementById(id);
+
+/* ---------- 날짜 ---------- */
+const DOW = ['월', '화', '수', '목', '금', '토', '일'];
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const today = () => parse(iso(new Date()));
+const monday = d => plus(d, -((d.getDay() + 6) % 7));
+const dow = d => DOW[(d.getDay() + 6) % 7];
+const until = s => Math.round((parse(s) - today()) / 864e5);
+const md = d => `${d.getMonth() + 1}월 ${d.getDate()}일`;
+const keyOf = (span, d) => span === 'year' ? String(d.getFullYear()) : span === 'month' ? iso(d).slice(0, 7) : iso(monday(d));
+const shift = (span, d, n) => span === 'year' ? new Date(d.getFullYear() + n, 0, 1) : span === 'month' ? new Date(d.getFullYear(), d.getMonth() + n, 1) : plus(d, 7 * n);
+
+/* ---------- 데이터 ---------- */
+const validDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && iso(parse(s)) === s;
+function clean(raw) {
+  const out = {};
+  for (const [id, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (!/^[\w-]{1,64}$/.test(id) || !v || !Number.isFinite(v.at)) continue;
+    if (v.gone) { out[id] = { gone: true, at: v.at }; continue; }
+    if (typeof v.title !== 'string') continue;
+    const base = { title: v.title, done: !!v.done, at: v.at, made: Number(v.made) || 0 };
+    if (v.type === 'task') out[id] = { type: 'task', ...base, due: validDate(v.due) ? v.due : '', imp: !!v.imp, note: String(v.note || ''), doneAt: Number(v.doneAt) || 0 };
+    else if (v.type === 'goal' && ['year', 'month', 'week'].includes(v.span)) out[id] = { type: 'goal', ...base, span: v.span, key: String(v.key) };
+  }
+  return out;
+}
+function merge(a, b) {
+  const out = { ...a };
+  for (const id in b) {
+    const x = out[id], y = b[id];
+    // 같은 시각이면 어느 기기에서나 같은 쪽을 고르도록 내용으로 비교
+    if (!x || y.at > x.at || (y.at === x.at && JSON.stringify(y) > JSON.stringify(x))) out[id] = y;
+  }
+  return out;
+}
+const canon = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+function load() { try { return clean(JSON.parse(localStorage.getItem(K_ITEMS) || '{}')); } catch { return {}; } }
+
+let items = load(), rev = 0;
+let view = 'today', cursor = today(), filter = 'open';
+
+function store() {
+  try { localStorage.setItem(K_ITEMS, JSON.stringify(items)); }
+  catch { toast('이 브라우저에 저장하지 못했습니다. 저장 공간을 확인하세요.'); }
+}
+function put(id, patch) {
+  const old = items[id] || {};
+  const at = Math.max(Date.now(), (old.at || 0) + 1);
+  items[id] = clean({ [id]: patch.gone ? { gone: true, at } : { ...old, ...patch, at } })[id];
+  rev++; store(); render(); syncSoon();
+}
+const newId = () => crypto.randomUUID();
+const all = type => Object.entries(items).filter(([, v]) => v.type === type).map(([id, v]) => ({ id, ...v }));
+const byDue = (a, b) => a.done - b.done || (a.due || '9').localeCompare(b.due || '9') || b.imp - a.imp || a.made - b.made;
+const tasks = () => all('task').sort(byDue);
+const goals = (span, key) => all('goal').filter(g => g.span === span && g.key === key).sort((a, b) => a.made - b.made);
+function remove(id) {
+  const old = items[id];
+  put(id, { gone: true });
+  toast('삭제했습니다.', '되돌리기', () => { const { at, ...rest } = old; put(id, { ...rest, gone: undefined }); });
+}
+
+/* ---------- 화면 도우미 (모든 글자는 textContent로만 삽입) ---------- */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'checked' || k === 'value' || k === 'max') e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+let toastTimer;
+function toast(msg, label, fn) {
+  const t = $('toast');
+  t.replaceChildren(h('span', {}, msg), ...(label ? [h('button', { type: 'button', onclick: () => { t.hidden = true; fn(); } }, label)] : []));
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+function tone(t) { if (t.done || !t.due) return ''; const n = until(t.due); return n < 0 ? 'late' : n <= 3 ? 'soon' : ''; }
+function dday(t) { const n = until(t.due); return n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`; }
+
+function row(x, showDate = true) {
+  const task = x.type === 'task';
+  return h('li', { class: 'item' + (x.done ? ' done' : '') },
+    h('input', { type: 'checkbox', checked: x.done, 'aria-label': `${x.title} 완료`, 'data-f': 'c' + x.id,
+      onchange: e => put(x.id, { done: e.target.checked, ...(task ? { doneAt: e.target.checked ? Date.now() : 0 } : {}) }) }),
+    h('button', { type: 'button', 'data-f': 'b' + x.id, onclick: () => openEdit(x.id) }, x.title, x.note ? h('small', {}, x.note.split('\n')[0]) : null),
+    x.imp && !x.done ? h('span', { class: 'star' }, '중요') : null,
+    task && showDate && x.due ? h('span', { class: 'tag ' + tone(x), title: x.due }, x.done ? md(parse(x.due)) : dday(x)) : null);
+}
+const list = (xs, empty, showDate) => xs.length ? h('ul', {}, xs.map(x => row(x, showDate))) : h('p', { class: 'empty' }, empty);
+
+function goalCard(span, d, title) {
+  const key = keyOf(span, d), gs = goals(span, key), done = gs.filter(g => g.done).length;
+  const prev = goals(span, keyOf(span, shift(span, d, -1))).filter(g => !g.done);
+  const last = { year: '작년', month: '지난달', week: '지난주' }[span];
+  const current = key === keyOf(span, today());
+  return h('section', { class: 'card' },
+    h('div', { class: 'cardh' }, h('h2', {}, title), h('span', { class: 'meta' }, gs.length ? `${done}/${gs.length} 완료` : '')),
+    gs.length ? h('progress', { max: gs.length, value: done, 'aria-label': `${title} 진행률` }) : null,
+    list(gs, '아직 적은 계획이 없습니다.'),
+    h('form', { class: 'add', onsubmit: e => {
+      e.preventDefault(); const inp = e.target.elements[0], v = inp.value.trim(); if (!v) return;
+      inp.value = ''; put(newId(), { type: 'goal', span, key, title: v, done: false, made: Date.now() });
+    } }, h('input', { type: 'text', maxlength: 200, placeholder: '계획 추가', 'aria-label': `${title} 추가`, 'data-f': 'g' + span }), h('button', { type: 'submit' }, '추가')),
+    current && prev.length ? h('button', { type: 'button', class: 'carry', onclick: () => prev.forEach(g => put(g.id, { key })) }, `${last} 못 끝낸 계획 ${prev.length}개 가져오기`) : null);
+}
+function pickDay(s) { $('qDue').value = s; $('qTitle').focus(); }
+function headNav(span, title, sub) {
+  const go = n => { cursor = n ? shift(span, cursor, n) : today(); render(); };
+  return h('div', { class: 'head' }, h('h1', {}, title), sub ? h('span', { class: 'meta' }, sub) : null,
+    h('button', { type: 'button', 'aria-label': '이전', 'data-f': 'prev', onclick: () => go(-1) }, '이전'),
+    h('button', { type: 'button', 'data-f': 'now', onclick: () => go(0) }, { year: '올해', month: '이번 달', week: '이번 주' }[span]),
+    h('button', { type: 'button', 'aria-label': '다음', 'data-f': 'next', onclick: () => go(1) }, '다음'));
+}
+
+/* ---------- 보기 ---------- */
+const views = {
+  today() {
+    const t = today(), open = tasks().filter(x => !x.done);
+    const soon = open.filter(x => x.due && until(x.due) <= 7), imp = open.filter(x => x.imp);
+    const late = soon.filter(x => until(x.due) < 0).length, now = soon.filter(x => x.due === iso(t)).length;
+    const days = Array.from({ length: 14 }, (_, i) => plus(t, i));
+    return [
+      h('div', { class: 'head' }, h('h1', {}, `${md(t)} ${dow(t)}요일`),
+        h('span', { class: 'meta' }, `오늘 마감 ${now}개${late ? `, 기한 지남 ${late}개` : ''}, 남은 할 일 ${open.length}개`)),
+      h('section', { class: 'card' },
+        h('div', { class: 'cardh' }, h('h2', {}, '앞으로 2주 마감'), h('div', { class: 'key' }, h('span', {}, h('i', { class: 'dot imp' }), '중요'), h('span', {}, h('i', { class: 'dot' }), '일반'))),
+        h('div', { class: 'flow' }, days.map((d, i) => {
+          const s = iso(d), xs = open.filter(x => x.due === s).sort((a, b) => a.imp - b.imp);
+          return h('button', { type: 'button', class: i ? '' : 'now', title: xs.map(x => x.title).join('\n') || '마감 없음', 'aria-label': `${md(d)} 마감 ${xs.length}개, 이 날짜로 할 일 추가`, onclick: () => pickDay(s) },
+            xs.length > 4 ? h('span', {}, `+${xs.length - 4}`) : null, xs.slice(-4).map(x => h('i', { class: 'dot' + (x.imp ? ' imp' : '') })), h('b', {}, String(d.getDate())), dow(d));
+        }))),
+      h('div', { class: 'two' },
+        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '마감 임박'), h('span', { class: 'meta' }, '7일 이내')), list(soon, '7일 안에 마감되는 일이 없습니다.')),
+        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.'))),
+      h('div', { class: 'three' }, goalCard('week', t, '이번 주 계획'), goalCard('month', t, '이번 달 계획'), goalCard('year', t, '올해 계획'))];
+  },
+  tasks() {
+    const seg = [['open', '진행 중'], ['imp', '중요'], ['done', '완료']];
+    const xs = tasks().filter(x => filter === 'done' ? x.done : !x.done && (filter !== 'imp' || x.imp));
+    const out = [h('div', { class: 'head' }, h('h1', {}, '할 일'), h('div', { class: 'seg' }, seg.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(filter === k), 'data-f': 's' + k, onclick: () => { filter = k; render(); } }, n))))];
+    if (!xs.length) return [...out, h('p', { class: 'empty' }, filter === 'done' ? '아직 완료한 일이 없습니다.' : filter === 'imp' ? '중요 표시한 일이 없습니다.' : '남은 할 일이 없습니다. 위 입력창에서 추가하세요.')];
+    if (filter === 'done') return [...out, h('section', { class: 'card' }, list(xs.sort((a, b) => b.doneAt - a.doneAt)))];
+    const g = [['기한 지남', n => n < 0], ['오늘', n => n === 0], ['7일 이내', n => n > 0 && n <= 7], ['그 이후', n => n > 7], ['마감일 없음', n => n === null]];
+    return [...out, ...g.map(([name, ok]) => [name, xs.filter(x => ok(x.due ? until(x.due) : null))]).filter(([, a]) => a.length)
+      .map(([name, a]) => h('section', { class: 'card group' }, h('div', { class: 'cardh' }, h('h2', {}, name), h('span', { class: 'meta' }, `${a.length}개`)), list(a)))];
+  },
+  week() {
+    const m = monday(cursor), ts = tasks();
+    return [headNav('week', `${md(m)} – ${md(plus(m, 6))}`), h('div', { class: 'side' },
+      h('div', { class: 'week' }, DOW.map((n, i) => {
+        const d = plus(m, i), s = iso(d);
+        return h('section', { class: 'card day' + (s === iso(today()) ? ' now' : '') },
+          h('button', { type: 'button', title: '이 날짜로 할 일 추가', onclick: () => pickDay(s) }, h('b', {}, String(d.getDate())), n), list(ts.filter(x => x.due === s), '마감 없음'));
+      })), goalCard('week', cursor, '주간 계획'))];
+  },
+  month() {
+    const y = cursor.getFullYear(), m = cursor.getMonth(), start = monday(new Date(y, m, 1)), ts = tasks();
+    const rows = Math.ceil((Math.round((new Date(y, m, 1) - start) / 864e5) + new Date(y, m + 1, 0).getDate()) / 7);
+    return [headNav('month', `${y}년 ${m + 1}월`), h('div', { class: 'side' },
+      h('div', { class: 'cal' }, DOW.map(n => h('div', { class: 'dow' }, n)), Array.from({ length: rows * 7 }, (_, i) => {
+        const d = plus(start, i), s = iso(d);
+        return h('div', { class: 'cell' + (d.getMonth() !== m ? ' out' : '') + (s === iso(today()) ? ' now' : '') },
+          h('button', { type: 'button', class: 'num', 'aria-label': `${md(d)}에 할 일 추가`, onclick: () => pickDay(s) }, String(d.getDate())),
+          ts.filter(x => x.due === s).map(x => h('button', { type: 'button', title: x.title, class: `pill ${tone(x)}${x.done ? ' done' : ''}${x.imp ? ' imp' : ''}`, onclick: () => openEdit(x.id) }, x.title)));
+      })), goalCard('month', cursor, '월간 계획'))];
+  },
+  year() {
+    const y = cursor.getFullYear(), ts = tasks(), nowKey = keyOf('month', today());
+    return [headNav('year', `${y}년`), h('div', { class: 'side' },
+      h('div', { class: 'months' }, Array.from({ length: 12 }, (_, i) => {
+        const d = new Date(y, i, 1), key = keyOf('month', d), gs = goals('month', key), done = gs.filter(g => g.done).length, due = ts.filter(x => !x.done && x.due.startsWith(key)).length;
+        return h('section', { class: 'card' + (key === nowKey ? ' now' : '') },
+          h('div', { class: 'cardh' }, h('h2', {}, h('a', { href: '#month', onclick: () => { cursor = d; } }, `${i + 1}월`)), h('span', { class: 'meta' }, due ? `마감 ${due}개` : '')),
+          gs.length ? h('progress', { max: gs.length, value: done, 'aria-label': `${i + 1}월 계획 ${gs.length}개 중 ${done}개 완료` }) : null,
+          gs.length ? h('ul', {}, gs.slice(0, 4).map(g => h('li', { class: g.done ? 'done' : '', title: g.title }, g.title)), gs.length > 4 ? h('li', { class: 'meta' }, `외 ${gs.length - 4}개`) : null) : h('p', { class: 'empty' }, '계획 없음'));
+      })), goalCard('year', cursor, '연간 계획'))];
+  }
+};
+const NAMES = { today: '오늘', tasks: '할 일', week: '주', month: '월', year: '연' };
+function render() {
+  const main = $('main'), f = document.activeElement && document.activeElement.dataset.f;
+  const drafts = [...main.querySelectorAll('.add input')].filter(i => i.value).map(i => [i.dataset.f, i.value]);
+  $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === view ? 'page' : null, 'data-f': 'n' + k }, n)));
+  main.replaceChildren(...views[view]());
+  const at = k => [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === k);
+  for (const [k, v] of drafts) { const i = at(k); if (i) i.value = v; }
+  if (f) { const e = at(f); if (e) e.focus({ preventScroll: true }); }
+}
+// 한글 조합 중에는 입력창을 다시 그리지 않음
+let composing = false, renderLater = false;
+document.addEventListener('compositionstart', () => { composing = true; });
+document.addEventListener('compositionend', () => { composing = false; if (renderLater) { renderLater = false; setTimeout(render); } });
+const renderRemote = () => { if (composing) renderLater = true; else render(); };
+
+function route() {
+  const v = location.hash.slice(1), next = views[v] ? v : 'today';
+  view = next; render(); window.scrollTo(0, 0);
+}
+
+/* ---------- 수정 창 ---------- */
+let editing;
+function openEdit(id) {
+  const x = items[id]; if (!x || x.gone) return;
+  editing = id; const t = x.type === 'task';
+  $('editH').textContent = t ? '할 일 수정' : '계획 수정';
+  for (const r of ['eDueRow', 'eNoteRow', 'eImpRow']) $(r).hidden = !t;
+  $('eTitle').value = x.title; $('eDue').value = x.due || ''; $('eNote').value = x.note || ''; $('eImp').checked = !!x.imp;
+  $('edit').showModal();
+}
+$('editForm').addEventListener('submit', e => {
+  e.preventDefault(); const title = $('eTitle').value.trim(); if (!title) return;
+  const x = items[editing]; $('edit').close();
+  if (!x || x.gone) return toast('다른 기기에서 삭제된 항목입니다.');
+  put(editing, x.type === 'task' ? { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked } : { title });
+});
+$('eDel').addEventListener('click', () => { $('edit').close(); if (items[editing] && !items[editing].gone) remove(editing); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+$('quick').addEventListener('submit', e => {
+  e.preventDefault(); const title = $('qTitle').value.trim(); if (!title) return;
+  put(newId(), { type: 'task', title, due: $('qDue').value, imp: $('qImp').checked, note: '', done: false, doneAt: 0, made: Date.now() });
+  $('quick').reset(); $('qTitle').focus();
+  if (view !== 'today' && view !== 'tasks') toast('할 일을 추가했습니다.');
+});
+
+/* ---------- GitHub 동기화 ---------- */
+let token = localStorage.getItem(K_TOKEN) || '', status = '', bad = false, busy = null, timer;
+function setStatus(s, isBad = false) {
+  status = s; bad = isBad; const b = $('syncBtn');
+  b.textContent = token ? s || '동기화 대기' : 'GitHub 연결'; b.classList.toggle('bad', bad);
+  $('setState').textContent = token ? s : '아직 연결되지 않았습니다. 지금 적은 내용은 이 브라우저에만 저장됩니다.';
+  $('tokenForm').hidden = !!token; $('linked').hidden = !token;
+}
+class SyncError extends Error {}
+async function call(path, opt = {}, tok = token) {
+  let r;
+  try { r = await fetch(API + path, { ...opt, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tok, 'X-GitHub-Api-Version': '2022-11-28' } }); }
+  catch { throw new SyncError('오프라인입니다. 연결되면 다시 저장합니다.'); }
+  if (r.status === 401) throw new SyncError('토큰이 만료됐거나 올바르지 않습니다.');
+  if (r.status === 403 || r.status === 429) throw new SyncError('토큰 권한이 부족하거나 요청 한도를 넘었습니다.');
+  return r;
+}
+const enc = s => { let b = ''; for (const c of new TextEncoder().encode(s)) b += String.fromCharCode(c); return btoa(b); };
+const dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+
+async function checkRepo(tok) {
+  const r = await call('', {}, tok);
+  if (!r.ok) throw new SyncError('planner-data 저장소를 찾을 수 없습니다. 토큰에 이 저장소를 선택했는지 확인하세요.');
+  if ((await r.json()).private !== true) throw new SyncError('planner-data 저장소가 공개 상태라 저장을 멈췄습니다. 비공개로 바꿔 주세요.');
+}
+async function syncOnce() {
+  await checkRepo(token);
+  for (let tries = 0; tries < 4; tries++) {
+    const r = await call('/contents/' + FILE);
+    let remote = {}, sha;
+    if (r.ok) {
+      const j = await r.json(); sha = j.sha;
+      try { remote = JSON.parse(dec(j.content)).items; } catch { throw new SyncError('저장된 data.json을 읽을 수 없어 덮어쓰지 않고 멈췄습니다.'); }
+      if (!remote || typeof remote !== 'object') throw new SyncError('저장된 data.json 형식이 달라 덮어쓰지 않고 멈췄습니다.');
+      remote = clean(remote);
+    } else if (r.status !== 404) throw new SyncError(`GitHub 오류 (${r.status})`);
+    const merged = merge(items, remote);
+    if (canon(merged) !== canon(items)) { items = merged; store(); renderRemote(); }
+    if (sha && canon(items) === canon(remote)) return;
+    const sent = rev;
+    const w = await call('/contents/' + FILE, { method: 'PUT', body: JSON.stringify({ message: '플래너 업데이트', content: enc(JSON.stringify({ version: 1, items }, null, 1)), sha }) });
+    if (w.ok) { if (rev === sent) return; continue; }
+    if (w.status === 404) throw new SyncError('토큰에 Contents 쓰기 권한이 없습니다.');
+    if (w.status !== 409 && w.status !== 422) throw new SyncError(`GitHub 저장 오류 (${w.status})`);
+    await new Promise(ok => setTimeout(ok, 400 * (tries + 1)));
+  }
+  syncSoon();
+}
+function sync() {
+  if (!token) return Promise.resolve();
+  if (busy) return busy;
+  clearTimeout(timer); setStatus('동기화 중…');
+  const start = rev;
+  busy = syncOnce().then(() => { const n = new Date(); setStatus(`${pad(n.getHours())}:${pad(n.getMinutes())} 동기화됨`); })
+    .catch(e => setStatus(e instanceof SyncError ? e.message : '동기화하지 못했습니다.', true))
+    .finally(() => { busy = null; if (rev !== start && !bad) syncSoon(); });
+  return busy;
+}
+function syncSoon() { if (!token) return; clearTimeout(timer); timer = setTimeout(sync, 1500); }
+
+$('syncBtn').addEventListener('click', () => { setStatus(status, bad); $('settings').showModal(); });
+$('tokenForm').addEventListener('submit', async e => {
+  e.preventDefault(); const t = $('token').value.trim(), btn = e.submitter; if (!t) return;
+  $('tokenErr').textContent = ''; if (btn) btn.disabled = true;
+  try { await checkRepo(t); token = t; localStorage.setItem(K_TOKEN, t); $('token').value = ''; await sync(); if (!bad) $('settings').close(); }
+  catch (x) { $('tokenErr').textContent = x instanceof SyncError ? x.message : '연결하지 못했습니다. 토큰을 다시 확인하세요.'; }
+  finally { if (btn) btn.disabled = false; }
+});
+$('syncNow').addEventListener('click', sync);
+function unlink() { clearTimeout(timer); token = ''; localStorage.removeItem(K_TOKEN); setStatus(''); }
+$('unlink').addEventListener('click', unlink);
+$('wipe').addEventListener('click', async () => {
+  if (!confirm('이 브라우저의 일정과 토큰을 지웁니다. 동기화하지 않은 내용은 복구할 수 없습니다. 계속할까요?')) return;
+  if (busy) await busy;
+  unlink(); items = {}; localStorage.removeItem(K_ITEMS); render(); $('settings').close();
+});
+$('export').addEventListener('click', () => {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ version: 1, items }, null, 1)], { type: 'application/json' })), download: `planner-${iso(today())}.json` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('import').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text()).items; if (!raw) throw 0;
+    items = merge(items, clean(raw)); rev++; store(); render(); syncSoon(); $('settings').close(); toast('백업을 가져왔습니다.');
+  } catch { $('settings').close(); toast('플래너 백업 파일이 아닙니다.'); }
+});
+
+/* ---------- 시작 ---------- */
+addEventListener('hashchange', route);
+addEventListener('online', sync);
+addEventListener('storage', e => {
+  if (e.key === K_ITEMS && e.newValue) { items = merge(items, load()); renderRemote(); }
+  if (e.key === K_TOKEN) { token = e.newValue || ''; setStatus(''); }
+});
+let shownDay = iso(today());
+function wake() {
+  if (document.visibilityState !== 'visible') return;
+  if (iso(today()) !== shownDay) { shownDay = iso(today()); cursor = today(); renderRemote(); }
+  sync();
+}
+document.addEventListener('visibilitychange', wake);
+setInterval(wake, 5 * 60e3);
+setStatus(''); route(); sync();
