@@ -180,11 +180,10 @@ const views = {
     const seg = [['open', '진행 중'], ['imp', '중요'], ['done', '완료']];
     const xs = tasks().filter(x => filter === 'done' ? x.done : !x.done && (filter !== 'imp' || x.imp));
     const out = [h('div', { class: 'head' }, h('h1', {}, '할 일'), h('div', { class: 'seg' }, seg.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(filter === k), 'data-f': 's' + k, onclick: () => { filter = k; render(); } }, n))))];
-    if (!xs.length) return [...out, h('p', { class: 'empty' }, filter === 'done' ? '아직 완료한 일이 없습니다.' : filter === 'imp' ? '중요 표시한 일이 없습니다.' : '남은 할 일이 없습니다.')];
-    if (filter === 'done') return [...out, h('section', { class: 'card' }, list(xs.sort((a, b) => b.doneAt - a.doneAt)))];
-    const g = [['기한 지남', n => n < 0], ['오늘', n => n === 0], ['7일 이내', n => n > 0 && n <= 7], ['그 이후', n => n > 7], ['마감일 없음', n => n === null]];
-    return [...out, ...g.map(([name, ok]) => [name, xs.filter(x => ok(x.due ? until(x.due) : null))]).filter(([, a]) => a.length)
-      .map(([name, a]) => h('section', { class: 'card group' }, h('div', { class: 'cardh' }, h('h2', {}, name), h('span', { class: 'meta' }, `${a.length}개`)), list(a)))];
+    if (filter === 'done') return [...out, !xs.length ? h('p', { class: 'empty' }, '아직 완료한 일이 없습니다.') : h('section', { class: 'card' }, list(xs.sort((a, b) => b.doneAt - a.doneAt)))];
+    const g = [['기한 지남', n => n < 0], ['오늘', n => n === 0], ['7일 이내', n => n > 0 && n <= 7], ['2주 이내', n => n > 7 && n <= 14], ['2주 이상', n => n > 14], ['마감일 없음', n => n === null]];
+    return [...out, ...g.map(([name, ok]) => [name, xs.filter(x => ok(x.due ? until(x.due) : null))])
+      .map(([name, a]) => h('section', { class: 'card group' }, h('div', { class: 'cardh' }, h('h2', {}, name), h('span', { class: 'meta' }, `${a.length}개`)), list(a, filter === 'imp' ? '중요한 일을 모두 완료했어요' : '할 일을 모두 완료했어요')))];
   },
   week() {
     const m = monday(cursor), ts = tasks();
