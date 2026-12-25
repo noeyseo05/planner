@@ -338,8 +338,22 @@ function headline(x) {
   const n = until(x.due);
   return n < 0 ? ` 마감이 ${-n}일 지났습니다` : n === 0 ? ' 오늘이 마감입니다' : n <= 14 ? ` 마감까지 ${n}일 남았습니다` : ` ${md(parse(x.due))} 마감입니다`;
 }
+const isUrgent = x => hasDue(x) && until(x.due) <= alertDays;
+const newsTag = x => !isUrgent(x) ? '중요' : until(x.due) < 0 ? '기한 지남' : '마감 임박';
+// 뉴스바 화살표로 여는 목록: 날짜 · 라벨 · 내용이 이어지는 타임라인
+function renderLog() {
+  const late = news.filter(isUrgent).length;
+  $('logSub').textContent = `마감 ${late}개, 중요 ${news.filter(x => x.imp).length}개`;
+  $('logNone').hidden = news.length > 0;
+  $('logList').replaceChildren(...news.map(x => h('li', { class: isUrgent(x) ? 'urgent' : '' },
+    h('time', {}, x.due ? `${x.due.replaceAll('-', '.')} ${dow(parse(x.due))}` : '마감일 없음'),
+    h('button', { type: 'button', title: '눌러서 수정', onclick: () => { $('log').close(); openEdit(x.id); } },
+      h('span', { class: 'tk-tag' + (isUrgent(x) ? ' urgent' : '') }, newsTag(x)), x.imp && isUrgent(x) ? h('span', { class: 'tk-tag' }, '중요') : null,
+      h('span', { class: 'log-text' }, h('b', {}, x.title), headline(x))))));
+}
 function renderTicker() {
-  news = tasks().filter(x => !x.done && (x.imp || (hasDue(x) && until(x.due) <= alertDays)));
+  news = tasks().filter(x => !x.done && (x.imp || isUrgent(x)));
+  if ($('log').open) renderLog();
   $('ticker').hidden = !news.length;
   const sig = JSON.stringify(news.map(x => [x.id, x.title, headline(x), x.imp]));
   if (sig === newsSig) return; // 내용이 같으면 흐르던 글자를 끊지 않음
@@ -348,12 +362,11 @@ function renderTicker() {
 }
 function showNews(i) {
   const x = news[i]; newsId = x.id;
-  const urgent = hasDue(x) && until(x.due) <= alertDays, tail = headline(x);
-  $('tkTag').textContent = urgent ? (until(x.due) < 0 ? '기한 지남' : '마감 임박') : '중요';
-  $('tkTag').classList.toggle('urgent', !!urgent);
+  const tail = headline(x);
+  $('tkTag').textContent = newsTag(x);
+  $('tkTag').classList.toggle('urgent', isUrgent(x));
   $('tkText').replaceChildren(h('b', {}, x.title), tail);
   $('tkCount').textContent = news.length > 1 ? `${i + 1}/${news.length}` : '';
-  $('ticker').setAttribute('aria-label', `${$('tkTag').textContent}: ${x.title}${tail}. 눌러서 열기`);
   if (flow) flow.cancel();
   const over = calm.matches ? 0 : Math.max(0, $('tkText').scrollWidth - $('tkBox').clientWidth);
   $('tkBox').classList.toggle('over', over > 0);
@@ -366,9 +379,10 @@ function showNews(i) {
 const hold = on => { held = on; if (flow) { if (on) flow.pause(); else flow.play(); } };
 $('ticker').addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold(true); });
 $('ticker').addEventListener('pointerleave', () => { if (held) hold(false); });
-$('ticker').addEventListener('focus', () => { if ($('ticker').matches(':focus-visible')) hold(true); });
-$('ticker').addEventListener('blur', () => { if (held) hold(false); });
-$('ticker').addEventListener('click', () => openEdit(newsId));
+$('tkMore').addEventListener('focus', () => { if ($('tkMore').matches(':focus-visible')) hold(true); });
+$('tkMore').addEventListener('blur', () => { if (held) hold(false); });
+$('tkMore').addEventListener('click', () => { renderLog(); $('log').showModal(); $('log').scrollTop = 0; });
+$('log').addEventListener('click', e => { if (e.target === $('log')) $('log').close(); }); // 바깥을 눌러 닫기
 const refit = () => { const i = news.findIndex(x => x.id === newsId); if (i >= 0) showNews(i); };
 let tkWidth = 0;
 new ResizeObserver(() => { const n = $('tkBox').clientWidth; if (n && Math.abs(n - tkWidth) > 4) { tkWidth = n; refit(); } }).observe($('ticker'));
