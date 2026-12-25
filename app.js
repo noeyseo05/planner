@@ -285,6 +285,8 @@ const refit = () => { const i = news.findIndex(x => x.id === newsId); if (i >= 0
 let tkWidth = 0;
 new ResizeObserver(() => { const n = $('tkBox').clientWidth; if (n && Math.abs(n - tkWidth) > 4) { tkWidth = n; refit(); } }).observe($('ticker'));
 document.fonts.ready.then(refit);
+const stick = () => $('ticker').classList.toggle('stuck', window.scrollY > 4);
+addEventListener('scroll', stick, { passive: true }); stick();
 
 /* ---------- 펼침 메뉴 ---------- */
 function setMenu(open) {

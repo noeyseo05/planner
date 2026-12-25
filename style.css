@@ -172,7 +172,7 @@ body{padding-bottom:120px}
 @media(max-width:600px){.right{gap:8px}.toast{bottom:94px}}
 
 /* 헤드라인 띠 */
-.ticker{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:11px;width:100%;min-height:46px;margin:-16px 0 16px;padding:calc(7px + env(safe-area-inset-top)) 0 7px;border:0;border-radius:0;background:var(--card);box-shadow:0 0 0 100vmax var(--card);clip-path:inset(0 -100vmax);text-align:left;font-size:15px}
+.ticker{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:11px;width:100%;min-height:46px;margin:-16px 0 16px;padding:calc(7px + env(safe-area-inset-top)) 0 7px;border:0;border-radius:0;background:none;text-align:left;font-size:15px}
 .ticker:hover .tk-text b{text-decoration:underline;text-underline-offset:3px}
 .ticker:focus-visible{outline-offset:-3px}
 .ticker svg{flex:none;color:var(--sub)}
@@ -185,3 +185,8 @@ body{padding-bottom:120px}
 .tk-text b{color:var(--ink)}
 .tk-count{flex:none;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}.tk-count:empty{display:none}
 @media(prefers-reduced-motion:reduce){.tk-text{white-space:normal}}
+/* 맨 위에서는 배경과 하나로 보이고, 스크롤하면 띠가 나타나 뒤 내용이 살짝 비침 */
+.ticker::before,.ticker::after{content:"";position:absolute;z-index:-1;inset:0;--c:color-mix(in srgb,var(--bg) 93%,transparent);background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax);opacity:0;transition:opacity .25s}
+.ticker::after{--c:var(--line);top:auto;height:1px}
+.ticker.stuck::before,.ticker.stuck::after{opacity:1}
+@media(prefers-reduced-motion:reduce){.ticker::before,.ticker::after{transition:none}}
