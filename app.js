@@ -191,7 +191,7 @@ function doneGroups(xs) {
 const views = {
   today() {
     const t = today(), open = tasks().filter(x => !x.done);
-    const imp = open.filter(x => x.imp), late = open.filter(x => hasDue(x) && until(x.due) < 0).length, now = open.filter(x => x.due === iso(t)).length;
+    const key = open.filter(isNews), late = open.filter(x => hasDue(x) && until(x.due) < 0).length, now = open.filter(x => x.due === iso(t)).length;
     const days = Array.from({ length: 14 }, (_, i) => plus(t, i));
     return [
       h('div', { class: 'head' }, h('h1', {}, `${md(t)} ${dow(t)}요일`),
@@ -206,7 +206,7 @@ const views = {
       h('div', { class: 'two' },
         h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '할 일'), h('span', { class: 'meta' }, `${open.length}개`)), list(open, '할 일을 모두 완료했어요')),
         h('div', { class: 'stack' },
-          h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.')),
+          h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일 & 마감 임박'), h('span', { class: 'meta' }, `${key.length}개`)), list(key, '중요하거나 마감이 임박한 일이 없습니다.')),
           memoCard()))];
   },
   tasks() {
@@ -327,7 +327,7 @@ function fold() {
 $('bell').addEventListener('click', () => { if ($('alerts').hidden) { opened = 'manual'; renderAlerts(); window.scrollTo(0, 0); } else fold(); });
 $('fold').addEventListener('click', () => { fold(); $('bell').focus(); });
 $('alertDays').value = String(alertDays);
-$('alertDays').addEventListener('change', e => { opened = 'manual'; alertDays = Number(e.target.value); localStorage.setItem(K_DAYS, e.target.value); renderAlerts(); });
+$('alertDays').addEventListener('change', e => { opened = 'manual'; alertDays = Number(e.target.value); localStorage.setItem(K_DAYS, e.target.value); render(); });
 
 /* ---------- 헤드라인 띠: 한 건씩 보여주고, 글자가 넘치면 왼쪽으로 흘려 끝까지 보여줌 ---------- */
 let news = [], newsId = '', newsSig = '', flow = null, held = false;
@@ -338,6 +338,7 @@ function headline(x) {
   return n < 0 ? ` 마감이 ${-n}일 지났습니다` : n === 0 ? ' 오늘이 마감입니다' : n <= 14 ? ` 마감까지 ${n}일 남았습니다` : ` ${md(parse(x.due))} 마감입니다`;
 }
 const isUrgent = x => hasDue(x) && until(x.due) <= alertDays;
+const isNews = x => !x.done && (x.imp || isUrgent(x)); // 뉴스바, 목록, 메인 카드가 같은 기준을 씀
 const newsTag = x => !isUrgent(x) ? '중요' : until(x.due) < 0 ? '기한 지남' : '마감 임박';
 // 뉴스바 화살표로 여는 목록: 날짜 · 라벨 · 내용이 이어지는 타임라인
 function renderLog() {
@@ -351,7 +352,7 @@ function renderLog() {
       h('span', { class: 'log-text' }, h('b', {}, x.title), headline(x))))));
 }
 function renderTicker() {
-  news = tasks().filter(x => !x.done && (x.imp || isUrgent(x)));
+  news = tasks().filter(isNews);
   if ($('log').open) renderLog();
   $('ticker').hidden = !news.length;
   const sig = JSON.stringify(news.map(x => [x.id, x.title, headline(x), x.imp]));
