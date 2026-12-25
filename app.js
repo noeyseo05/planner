@@ -172,7 +172,9 @@ const views = {
         }))),
       h('div', { class: 'two' },
         h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '마감 임박'), h('span', { class: 'meta' }, '7일 이내')), list(soon, '7일 안에 마감되는 일이 없습니다.')),
-        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.')))];
+        h('div', { class: 'stack' },
+          h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.')),
+          memoCard()))];
   },
   tasks() {
     const seg = [['open', '진행 중'], ['imp', '중요'], ['done', '완료']];
@@ -222,20 +224,31 @@ const views = {
       })), goalCard('year', cursor, '연간 계획'))];
   }
 };
+const memos = () => all('memo').sort((a, b) => b.at - a.at);
+function memoCard() { // 메인 화면: 최근 메모 몇 개만, 나머지는 전체 보기로
+  const ms = memos();
+  return h('section', { class: 'card memo-card' },
+    h('div', { class: 'cardh' }, h('h2', {}, '메모'), h('a', { class: 'more-link', href: '#memo', 'data-f': 'allmemo' }, ms.length ? `전체 보기 ${ms.length}` : '전체 보기')),
+    ms.length ? h('ul', { class: 'memo-list' }, ms.slice(0, 3).map(m => {
+      const lines = m.note.split('\n').map(l => l.trim()).filter(Boolean), name = m.title || lines.shift() || '메모';
+      return h('li', {}, h('button', { type: 'button', 'data-f': 'm' + m.id, onclick: () => openMemo(m.id) }, h('strong', {}, name), lines.length ? h('span', { class: 'meta' }, lines.join(' · ')) : null));
+    })) : h('p', { class: 'empty' }, '아직 메모가 없습니다.'),
+    h('button', { type: 'button', class: 'memo-add', 'data-f': 'addmemo', onclick: () => openMemo(null) }, '+ 메모 추가'));
+}
 views.memo = () => {
-  const ms = all('memo').sort((a, b) => b.at - a.at);
-  return [h('div', { class: 'head' }, h('h1', {}, '메모'), ms.length ? h('span', { class: 'meta' }, `${ms.length}개, 최근 수정 순`) : null),
+  const ms = memos();
+  return [h('div', { class: 'head' }, h('div', { class: 'row' }, h('a', { class: 'back-link', href: '#today', 'data-f': 'back' }, '‹ 메인'), h('h1', {}, '메모')), ms.length ? h('span', { class: 'meta' }, `${ms.length}개, 최근 수정 순`) : null),
     ms.length ? h('div', { class: 'memos' }, ms.map(m => {
-      const d = new Date(m.at), lines = m.note.split('\n'), name = m.title || lines.find(l => l.trim()) || '메모';
+      const d = new Date(m.at);
       return h('button', { type: 'button', class: 'card memo', 'data-f': 'o' + m.id, onclick: () => openMemo(m.id) },
-        m.title ? h('strong', {}, name) : null, m.note ? h('span', { class: 'body' }, m.note) : null, h('span', { class: 'meta' }, `${d.getFullYear() === today().getFullYear() ? '' : d.getFullYear() + '년 '}${md(d)}`));
+        m.title ? h('strong', {}, m.title) : null, m.note ? h('span', { class: 'body' }, m.note) : null, h('span', { class: 'meta' }, `${d.getFullYear() === today().getFullYear() ? '' : d.getFullYear() + '년 '}${md(d)}`));
     })) : h('p', { class: 'empty' }, '아직 메모가 없습니다. 오른쪽 아래 버튼으로 첫 메모를 적어 보세요.')];
 };
-const NAMES = { today: '오늘', tasks: '할 일', week: '주별', month: '월별', year: '연별', memo: '메모' };
+const NAMES = { today: '메인', tasks: '할 일', week: '주별', month: '월별', year: '연별' }; // 메모는 메인에서 전체 보기로 들어감
 function render() {
   const main = $('main'), f = document.activeElement && document.activeElement.dataset.f;
   const drafts = [...main.querySelectorAll('.add input')].filter(i => i.value).map(i => [i.dataset.f, i.value]);
-  $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === view ? 'page' : null, 'data-f': 'n' + k }, n)));
+  $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === (view === 'memo' ? 'today' : view) ? 'page' : null, 'data-f': 'n' + k }, n)));
   main.replaceChildren(...views[view]());
   $('addLabel').textContent = view === 'memo' ? '메모 추가' : '할 일 추가';
   renderAlerts();
