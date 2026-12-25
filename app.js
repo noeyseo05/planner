@@ -191,21 +191,20 @@ function doneGroups(xs) {
 const views = {
   today() {
     const t = today(), open = tasks().filter(x => !x.done);
-    const soon = open.filter(x => hasDue(x) && until(x.due) <= 7), imp = open.filter(x => x.imp);
-    const late = soon.filter(x => until(x.due) < 0).length, now = soon.filter(x => x.due === iso(t)).length;
+    const imp = open.filter(x => x.imp), late = open.filter(x => hasDue(x) && until(x.due) < 0).length, now = open.filter(x => x.due === iso(t)).length;
     const days = Array.from({ length: 14 }, (_, i) => plus(t, i));
     return [
       h('div', { class: 'head' }, h('h1', {}, `${md(t)} ${dow(t)}요일`),
-        h('span', { class: 'meta' }, `오늘 마감 ${now}개${late ? `, 기한 지남 ${late}개` : ''}, 남은 할 일 ${open.length}개`)),
+        h('span', { class: 'meta' }, `오늘 할 일 ${now}개${late ? `, 기한 지남 ${late}개` : ''}, 남은 할 일 ${open.length}개`)),
       h('section', { class: 'card' },
-        h('div', { class: 'cardh' }, h('h2', {}, '앞으로 2주 마감'), h('div', { class: 'key' }, h('span', {}, h('i', { class: 'dot imp' }), '중요'), h('span', {}, h('i', { class: 'dot' }), '일반'))),
+        h('div', { class: 'cardh' }, h('h2', {}, '앞으로 2주 할 일'), h('div', { class: 'key' }, h('span', {}, h('i', { class: 'dot imp' }), '중요'), h('span', {}, h('i', { class: 'dot' }), '일반'))),
         h('div', { class: 'flow' }, days.map((d, i) => {
-          const s = iso(d), xs = open.filter(x => hasDue(x) && x.due === s).sort((a, b) => a.imp - b.imp);
-          return h('button', { type: 'button', class: i ? '' : 'now', title: xs.map(x => x.title).join('\n') || '마감 없음', 'aria-label': `${md(d)} 마감 ${xs.length}개, 이 날짜로 할 일 추가`, onclick: () => pickDay(s) },
+          const s = iso(d), xs = open.filter(x => x.due === s).sort((a, b) => a.imp - b.imp);
+          return h('button', { type: 'button', class: i ? '' : 'now', title: xs.map(x => x.title).join('\n') || '할 일 없음', 'aria-label': `${md(d)} 할 일 ${xs.length}개, 이 날짜로 할 일 추가`, onclick: () => pickDay(s) },
             xs.length > 4 ? h('span', {}, `+${xs.length - 4}`) : null, xs.slice(-4).map(x => h('i', { class: 'dot' + (x.imp ? ' imp' : '') })), h('b', {}, String(d.getDate())), dow(d));
         }))),
       h('div', { class: 'two' },
-        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '마감 임박'), h('span', { class: 'meta' }, '7일 이내')), list(soon, '7일 안에 마감되는 일이 없습니다.')),
+        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '할 일'), h('span', { class: 'meta' }, `${open.length}개`)), list(open, '할 일을 모두 완료했어요')),
         h('div', { class: 'stack' },
           h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.')),
           memoCard()))];
