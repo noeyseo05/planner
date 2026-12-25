@@ -13,9 +13,12 @@ function applyTheme(t) {
   document.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === name)));
 }
 applyTheme(localStorage.getItem(K_THEME));
-function showMore(open) { $('morePanel').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); }
+function showThemeView(on) { $('themeView').hidden = !on; $('moreRoot').hidden = on; }
+function showMore(open) { showThemeView(false); $('morePanel').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); }
 $('moreBtn').addEventListener('click', () => showMore($('morePanel').hidden));
 document.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => { localStorage.setItem(K_THEME, b.dataset.themePick); applyTheme(b.dataset.themePick); }));
+$('moreTheme').addEventListener('click', () => { showThemeView(true); $('themeBack').focus(); });
+$('themeBack').addEventListener('click', () => { showThemeView(false); $('moreTheme').focus(); });
 $('moreSync').addEventListener('click', () => { showMore(false); openSettings(); });
 document.addEventListener('pointerdown', e => { if (!$('more').contains(e.target)) showMore(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('morePanel').hidden) { showMore(false); $('moreBtn').focus(); } });
@@ -62,6 +65,7 @@ function load() { try { return clean(JSON.parse(localStorage.getItem(K_ITEMS) ||
 
 let items = load(), rev = 0;
 let view = 'today', cursor = today(), filter = 'open';
+let openMonth = '', adding = false; // 연별 화면에서 펼친 달
 
 function store() {
   try { localStorage.setItem(K_ITEMS, JSON.stringify(items)); }
@@ -119,6 +123,12 @@ function row(x, showDate = true, ns = '') {
 }
 const list = (xs, empty, showDate) => xs.length ? h('ul', {}, xs.map(x => row(x, showDate))) : h('p', { class: 'empty' }, empty);
 
+function addForm(span, key, title, f) {
+  return h('form', { class: 'add', onsubmit: e => {
+    e.preventDefault(); const inp = e.target.elements[0], v = inp.value.trim(); if (!v) return;
+    inp.value = ''; put(newId(), { type: 'goal', span, key, title: v, done: false, made: Date.now() });
+  } }, h('input', { type: 'text', maxlength: 200, placeholder: '계획 추가', 'aria-label': `${title} 추가`, 'data-f': f }), h('button', { type: 'submit' }, '추가'));
+}
 function goalCard(span, d, title) {
   const key = keyOf(span, d), gs = goals(span, key), done = gs.filter(g => g.done).length;
   const prev = goals(span, keyOf(span, shift(span, d, -1))).filter(g => !g.done);
@@ -128,10 +138,7 @@ function goalCard(span, d, title) {
     h('div', { class: 'cardh' }, h('h2', {}, title), h('span', { class: 'meta' }, gs.length ? `${done}/${gs.length} 완료` : '')),
     gs.length ? h('progress', { max: gs.length, value: done, 'aria-label': `${title} 진행률` }) : null,
     list(gs, '아직 적은 계획이 없습니다.'),
-    h('form', { class: 'add', onsubmit: e => {
-      e.preventDefault(); const inp = e.target.elements[0], v = inp.value.trim(); if (!v) return;
-      inp.value = ''; put(newId(), { type: 'goal', span, key, title: v, done: false, made: Date.now() });
-    } }, h('input', { type: 'text', maxlength: 200, placeholder: '계획 추가', 'aria-label': `${title} 추가`, 'data-f': 'g' + span }), h('button', { type: 'submit' }, '추가')),
+    addForm(span, key, title, 'g' + span),
     current && prev.length ? h('button', { type: 'button', class: 'carry', onclick: () => prev.forEach(g => put(g.id, { key })) }, `${last} 못 끝낸 계획 ${prev.length}개 가져오기`) : null);
 }
 const pickDay = s => openAdd(s);
@@ -200,10 +207,16 @@ const views = {
     return [headNav('year', `${y}년`), h('div', { class: 'side' },
       h('div', { class: 'months' }, Array.from({ length: 12 }, (_, i) => {
         const d = new Date(y, i, 1), key = keyOf('month', d), gs = goals('month', key), done = gs.filter(g => g.done).length, due = ts.filter(x => !x.done && x.due.startsWith(key)).length;
-        return h('section', { class: 'card' + (key === nowKey ? ' now' : '') },
-          h('div', { class: 'cardh' }, h('h2', {}, h('a', { href: '#month', onclick: () => { cursor = d; } }, `${i + 1}월`)), h('span', { class: 'meta' }, due ? `마감 ${due}개` : '')),
+        const open = key === openMonth;
+        const toggle = () => { openMonth = open ? '' : key; adding = false; render(); };
+        return h('section', { class: 'card' + (key === nowKey ? ' now' : '') + (open ? ' open' : ''), onclick: e => { if (!e.target.closest('button, input, form, li') || (!open && !e.target.closest('button'))) toggle(); } },
+          h('div', { class: 'cardh' }, h('h2', {}, h('button', { type: 'button', class: 'mname', 'aria-expanded': String(open), 'data-f': 'm' + key, onclick: toggle }, `${i + 1}월`)), h('span', { class: 'meta' }, due ? `마감 ${due}개` : '')),
           gs.length ? h('progress', { max: gs.length, value: done, 'aria-label': `${i + 1}월 계획 ${gs.length}개 중 ${done}개 완료` }) : null,
-          gs.length ? h('ul', {}, gs.slice(0, 4).map(g => h('li', { class: g.done ? 'done' : '', title: g.title }, g.title)), gs.length > 4 ? h('li', { class: 'meta' }, `외 ${gs.length - 4}개`) : null) : h('p', { class: 'empty' }, '계획 없음'));
+          open && gs.length ? list(gs) : gs.length ? h('ul', {}, gs.slice(0, 4).map(g => h('li', { class: g.done ? 'done' : '', title: g.title }, g.title)), gs.length > 4 ? h('li', { class: 'meta' }, `외 ${gs.length - 4}개`) : null) : h('p', { class: 'empty' }, '계획 없음'),
+          open && adding ? addForm('month', key, `${i + 1}월 계획`, 'gm' + key) : null,
+          open && !adding ? h('div', { class: 'row wrap acts' },
+            h('button', { type: 'button', class: 'primary', onclick: () => { adding = true; render(); const n = document.querySelector('.months .add input'); if (n) n.focus(); } }, '+ 계획 추가'),
+            h('button', { type: 'button', onclick: () => { cursor = d; location.hash = 'month'; } }, '달력 보기')) : null);
       })), goalCard('year', cursor, '연간 계획'))];
   }
 };
@@ -226,7 +239,7 @@ const renderRemote = () => { if (composing) renderLater = true; else render(); }
 
 function route() {
   const v = location.hash.slice(1), next = views[v] ? v : 'today';
-  view = next; render(); window.scrollTo(0, 0);
+  view = next; openMonth = ''; adding = false; render(); window.scrollTo(0, 0);
 }
 
 /* ---------- 마감 알림 ---------- */
