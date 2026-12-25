@@ -269,3 +269,5 @@ nav{overflow-x:auto;scrollbar-width:none}
 .log button:hover b{text-decoration:underline;text-underline-offset:3px}
 .log-text{flex:1 1 220px;min-width:0;color:var(--sub);overflow-wrap:anywhere}.log-text b{color:var(--ink)}
 .log-dialog .empty{padding:8px 26px 26px;margin:0}
+/* 한 줄로 보이는 좁은 화면: 메모 → 중요한 일 & 마감 임박 → 할 일 */
+@media(max-width:860px){.two>.stack{display:contents}.two>.card{order:3}.stack>.card{order:2}.stack>.memo-card{order:1}}
