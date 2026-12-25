@@ -110,7 +110,7 @@ input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
 input[type=checkbox]:checked::before{visibility:visible}
 .item{padding:8px 0}
 .tag{border-radius:999px;padding:2px 11px}
-.goal.week{--tone:var(--week);display:block}.goal.month,.months{--tone:var(--month)}.goal.year{--tone:var(--year)}
+.goal.month,.months{--tone:var(--month)}
 .goal .cardh h2::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--tone);margin-right:8px}
 progress{height:11px;border-radius:999px;margin:6px 0 10px}
 progress::-webkit-progress-value{background:var(--tone);border-radius:999px}progress::-moz-progress-bar{background:var(--tone);border-radius:999px}
@@ -235,3 +235,5 @@ nav{overflow-x:auto;scrollbar-width:none}
 .memo-list button{display:grid;gap:2px;width:100%;border:0;border-radius:8px;background:none;padding:10px 2px;text-align:left}
 .memo-list strong,.memo-list .meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.memo-list strong{font-weight:500}
 .memo-add{margin-top:10px;padding:6px 14px;font-size:14px}
+.cal-switch{margin-bottom:16px}
+@media(min-width:1000px){.months{grid-template-columns:repeat(4,minmax(0,1fr))}}

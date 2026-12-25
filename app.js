@@ -134,14 +134,13 @@ function addForm(span, key, title, f) {
 function goalCard(span, d, title) {
   const key = keyOf(span, d), gs = goals(span, key), done = gs.filter(g => g.done).length;
   const prev = goals(span, keyOf(span, shift(span, d, -1))).filter(g => !g.done);
-  const last = { year: '작년', month: '지난달', week: '지난주' }[span];
   const current = key === keyOf(span, today());
   return h('section', { class: 'card goal ' + span },
     h('div', { class: 'cardh' }, h('h2', {}, title), h('span', { class: 'meta' }, gs.length ? `${done}/${gs.length} 완료` : '')),
     gs.length ? h('progress', { max: gs.length, value: done, 'aria-label': `${title} 진행률` }) : null,
     list(gs, '아직 적은 계획이 없습니다.'),
     addForm(span, key, title, 'g' + span),
-    current && prev.length ? h('button', { type: 'button', class: 'carry', onclick: () => prev.forEach(g => put(g.id, { key })) }, `${last} 못 끝낸 계획 ${prev.length}개 가져오기`) : null);
+    current && prev.length ? h('button', { type: 'button', class: 'carry', onclick: () => prev.forEach(g => put(g.id, { key })) }, `지난달 못 끝낸 계획 ${prev.length}개 가져오기`) : null);
 }
 const pickDay = s => openAdd(s);
 function headNav(span, title, sub) {
@@ -151,6 +150,18 @@ function headNav(span, title, sub) {
     h('button', { type: 'button', 'data-f': 'prev', onclick: () => go(-1) }, prev),
     h('button', { type: 'button', 'data-f': 'now', onclick: () => go(0) }, now),
     h('button', { type: 'button', 'data-f': 'next', onclick: () => go(1) }, next));
+}
+
+// 캘린더 탭: 마지막에 고른 보기(주별/월별)를 기억
+const K_CAL = 'planner.calendar';
+let calMode = localStorage.getItem(K_CAL) === 'week' ? 'week' : 'month';
+function calSwitch() {
+  return h('div', { class: 'seg cal-switch', role: 'group', 'aria-label': '캘린더 보기' }, [['week', '주별로 보기'], ['month', '월별로 보기']].map(([k, n]) =>
+    h('button', { type: 'button', 'aria-pressed': String(view === k), 'data-f': 'c' + k, onclick: () => {
+      if (view === k) return;
+      if (keyOf('month', cursor) === keyOf('month', today()) && view === 'month') cursor = today();
+      location.hash = k;
+    } }, n)));
 }
 
 /* ---------- 보기 ---------- */
@@ -187,17 +198,17 @@ const views = {
   },
   week() {
     const m = monday(cursor), ts = tasks();
-    return [headNav('week', `${md(m)} – ${md(plus(m, 6))}`), h('div', { class: 'side' },
+    return [calSwitch(), headNav('week', `${md(m)} – ${md(plus(m, 6))}`),
       h('div', { class: 'week' }, DOW.map((n, i) => {
         const d = plus(m, i), s = iso(d);
         return h('section', { class: 'card day' + (s === iso(today()) ? ' now' : '') },
           h('button', { type: 'button', title: '이 날짜로 할 일 추가', onclick: () => pickDay(s) }, h('b', {}, String(d.getDate())), n), list(ts.filter(x => x.due === s), '마감 없음'));
-      })), goalCard('week', cursor, '주간 계획'))];
+      }))];
   },
   month() {
     const y = cursor.getFullYear(), m = cursor.getMonth(), start = monday(new Date(y, m, 1)), ts = tasks();
     const rows = Math.ceil((Math.round((new Date(y, m, 1) - start) / 864e5) + new Date(y, m + 1, 0).getDate()) / 7);
-    return [headNav('month', `${y}년 ${m + 1}월`), h('div', { class: 'side' },
+    return [calSwitch(), headNav('month', `${y}년 ${m + 1}월`), h('div', { class: 'side' },
       h('div', { class: 'cal' }, DOW.map(n => h('div', { class: 'dow' }, n)), Array.from({ length: rows * 7 }, (_, i) => {
         const d = plus(start, i), s = iso(d);
         return h('div', { class: 'cell' + (d.getMonth() !== m ? ' out' : '') + (s === iso(today()) ? ' now' : '') },
@@ -207,7 +218,7 @@ const views = {
   },
   year() {
     const y = cursor.getFullYear(), ts = tasks(), nowKey = keyOf('month', today());
-    return [headNav('year', `${y}년`), h('div', { class: 'side' },
+    return [headNav('year', `${y}년`),
       h('div', { class: 'months' }, Array.from({ length: 12 }, (_, i) => {
         const d = new Date(y, i, 1), key = keyOf('month', d), gs = goals('month', key), done = gs.filter(g => g.done).length, due = ts.filter(x => !x.done && x.due.startsWith(key)).length;
         const open = key === openMonth;
@@ -220,7 +231,7 @@ const views = {
           open && !adding ? h('div', { class: 'row wrap acts' },
             h('button', { type: 'button', class: 'primary', onclick: () => { adding = true; render(); const n = document.querySelector('.months .add input'); if (n) n.focus(); } }, '+ 계획 추가'),
             h('button', { type: 'button', onclick: () => { cursor = d; location.hash = 'month'; } }, '달력 보기')) : null);
-      })), goalCard('year', cursor, '연간 계획'))];
+      }))];
   }
 };
 const memos = () => all('memo').sort((a, b) => b.at - a.at);
@@ -243,11 +254,12 @@ views.memo = () => {
         m.title ? h('strong', {}, m.title) : null, m.note ? h('span', { class: 'body' }, m.note) : null, h('span', { class: 'meta' }, `${d.getFullYear() === today().getFullYear() ? '' : d.getFullYear() + '년 '}${md(d)}`));
     })) : h('p', { class: 'empty' }, '아직 메모가 없습니다. 오른쪽 아래 버튼으로 첫 메모를 적어 보세요.')];
 };
-const NAMES = { today: '메인', tasks: '할 일', week: '주별', month: '월별', year: '연별' }; // 메모는 메인에서 전체 보기로 들어감
+const NAMES = { today: '메인', tasks: '할 일', calendar: '캘린더', year: '연별' }; // 메모는 메인에서 전체 보기로 들어감
 function render() {
   const main = $('main'), f = document.activeElement && document.activeElement.dataset.f;
   const drafts = [...main.querySelectorAll('.add input')].filter(i => i.value).map(i => [i.dataset.f, i.value]);
-  $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === (view === 'memo' ? 'today' : view) ? 'page' : null, 'data-f': 'n' + k }, n)));
+  const tab = { memo: 'today', week: 'calendar', month: 'calendar' }[view] || view;
+  $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === tab ? 'page' : null, 'data-f': 'n' + k }, n)));
   main.replaceChildren(...views[view]());
   $('addLabel').textContent = view === 'memo' ? '메모 추가' : '할 일 추가';
   renderAlerts();
@@ -262,7 +274,8 @@ document.addEventListener('compositionend', () => { composing = false; if (rende
 const renderRemote = () => { if (composing) renderLater = true; else render(); };
 
 function route() {
-  const v = location.hash.slice(1), next = views[v] ? v : 'today';
+  const v = location.hash.slice(1), next = v === 'calendar' ? calMode : views[v] ? v : 'today';
+  if (next === 'week' || next === 'month') { calMode = next; localStorage.setItem(K_CAL, next); }
   view = next; openMonth = ''; adding = false; render(); window.scrollTo(0, 0);
 }
 
