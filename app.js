@@ -121,6 +121,7 @@ function row(x, showDate = true, ns = '') {
       } }),
     h('button', { type: 'button', 'data-f': ns + 'b' + x.id, onclick: () => openEdit(x.id) }, x.title, x.note ? h('small', {}, x.note.split('\n')[0]) : null),
     x.imp && !x.done ? h('span', { class: 'star' }, '중요') : null,
+    task && x.done && x.doneAt && view === 'tasks' ? h('span', { class: 'tag', title: x.due ? `마감 ${x.due}` : null }, `${md(new Date(x.doneAt))} 완료`) :
     task && showDate && x.due ? h('span', { class: 'tag ' + tone(x), title: x.due }, x.done ? md(parse(x.due)) : dday(x)) : null);
 }
 const list = (xs, empty, showDate) => xs.length ? h('ul', {}, xs.map(x => row(x, showDate))) : h('p', { class: 'empty' }, empty);
@@ -163,6 +164,27 @@ function calSwitch() {
     } }, n)));
 }
 
+// 완료한 일: 끝낸 시기별로 묶고, 지난달 이전은 접어 둠
+const doneOpen = {}; // 직접 펼치거나 접은 묶음
+function doneGroups(xs) {
+  if (!xs.length) return [h('p', { class: 'empty' }, '아직 완료한 일이 없습니다.')];
+  const t = today(), week = iso(monday(t)), month = keyOf('month', t), map = new Map();
+  for (const x of xs.sort((a, b) => b.doneAt - a.doneAt)) {
+    const d = new Date(x.doneAt), s = iso(d);
+    const [k, name] = !x.doneAt ? ['none', '완료 날짜 없음'] : s === iso(t) ? ['today', '오늘 완료'] : s >= week ? ['week', '이번 주'] : s.startsWith(month) ? ['month', '이번 달'] : [s.slice(0, 7), `${d.getFullYear()}년 ${d.getMonth() + 1}월`];
+    if (!map.has(k)) map.set(k, { name, xs: [] });
+    map.get(k).xs.push(x);
+  }
+  return [...map].map(([k, g]) => {
+    const recent = ['today', 'week', 'month'].includes(k);
+    const el = h('details', { class: 'card group done-group' },
+      h('summary', { 'data-f': 'd' + k }, h('h2', {}, g.name), h('span', { class: 'meta' }, `${g.xs.length}개`)), list(g.xs));
+    el.open = doneOpen[k] ?? recent;
+    el.addEventListener('toggle', () => { doneOpen[k] = el.open; });
+    return el;
+  });
+}
+
 /* ---------- 보기 ---------- */
 const views = {
   today() {
@@ -190,7 +212,7 @@ const views = {
     const seg = [['open', '진행 중'], ['imp', '중요'], ['done', '완료']];
     const xs = tasks().filter(x => filter === 'done' ? x.done : !x.done && (filter !== 'imp' || x.imp));
     const out = [h('div', { class: 'head' }, h('h1', {}, '할 일'), h('div', { class: 'seg' }, seg.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(filter === k), 'data-f': 's' + k, onclick: () => { filter = k; render(); } }, n))))];
-    if (filter === 'done') return [...out, !xs.length ? h('p', { class: 'empty' }, '아직 완료한 일이 없습니다.') : h('section', { class: 'card' }, list(xs.sort((a, b) => b.doneAt - a.doneAt)))];
+    if (filter === 'done') return [...out, ...doneGroups(xs)];
     const g = [['기한 지남', n => n < 0], ['오늘', n => n === 0], ['7일 이내', n => n > 0 && n <= 7], ['2주 이내', n => n > 7 && n <= 14], ['2주 이상', n => n > 14], ['마감일 없음', n => n === null]];
     return [...out, ...g.map(([name, ok]) => [name, xs.filter(x => ok(x.due ? until(x.due) : null))])
       .map(([name, a]) => h('section', { class: 'card group' }, h('div', { class: 'cardh' }, h('h2', {}, name), h('span', { class: 'meta' }, `${a.length}개`)), list(a, filter === 'imp' ? '중요한 일을 모두 완료했어요' : '할 일을 모두 완료했어요')))];

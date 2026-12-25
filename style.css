@@ -246,3 +246,10 @@ nav{overflow-x:auto;scrollbar-width:none}
 @media(max-width:860px){.head.h-week h1,.head.h-month h1,.head.h-year h1{width:auto;white-space:nowrap}}
 @media(max-width:600px){.head.h-week h1{font-size:21px}}
 @media(max-width:360px){.head.h-week h1{font-size:17px}.step{width:36px;height:36px}}
+/* 완료한 일 묶음 */
+.done-group summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;border-radius:8px}
+.done-group summary::-webkit-details-marker{display:none}
+.done-group summary .meta{margin-left:auto}
+.done-group summary::after{content:"";width:8px;height:8px;border:solid var(--sub);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
+.done-group[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.done-group[open] summary{margin-bottom:8px}
