@@ -170,3 +170,18 @@ body{padding-bottom:120px}
 .duerow{display:grid;gap:9px}
 .chip{padding:5px 13px;font-size:14px}.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
 @media(max-width:600px){.right{gap:8px}.toast{bottom:94px}}
+
+/* 헤드라인 띠 */
+.ticker{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:11px;width:100%;min-height:46px;margin:-16px 0 16px;padding:calc(7px + env(safe-area-inset-top)) 0 7px;border:0;border-radius:0;background:var(--card);box-shadow:0 0 0 100vmax var(--card);clip-path:inset(0 -100vmax);text-align:left;font-size:15px}
+.ticker:hover .tk-text b{text-decoration:underline;text-underline-offset:3px}
+.ticker:focus-visible{outline-offset:-3px}
+.ticker svg{flex:none;color:var(--sub)}
+.tk-tag{flex:none;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700;background:var(--acc);color:var(--on)}
+.tk-tag.urgent{background:var(--alert);color:#fff}
+.tk-box{flex:1;min-width:0;overflow:hidden}
+.tk-box.over{mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 22px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 22px),transparent)}
+.tk-box.over .tk-text{padding-left:10px}
+.tk-text{display:inline-block;white-space:nowrap;color:var(--sub);vertical-align:middle}
+.tk-text b{color:var(--ink)}
+.tk-count{flex:none;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}.tk-count:empty{display:none}
+@media(prefers-reduced-motion:reduce){.tk-text{white-space:normal}}
