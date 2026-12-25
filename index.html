@@ -13,11 +13,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&amp;family=Jua&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top">
-  <nav id="nav" aria-label="보기 전환"></nav>
+  <div id="menu" class="menu">
+    <button id="menuBtn" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
+    <div class="slide"><nav id="nav" aria-label="보기 전환" inert></nav></div>
+  </div>
   <button id="syncBtn" class="sync" type="button"></button>
 </header>
 <form id="quick" class="quick" autocomplete="off">
@@ -72,6 +75,6 @@
   <div class="row end"><button data-close type="button">닫기</button></div>
 </dialog>
 <noscript>이 플래너는 JavaScript가 필요합니다.</noscript>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

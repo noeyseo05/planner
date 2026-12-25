@@ -210,6 +210,20 @@ function route() {
   view = next; render(); window.scrollTo(0, 0);
 }
 
+/* ---------- 펼침 메뉴 ---------- */
+function setMenu(open) {
+  const inside = $('nav').contains(document.activeElement);
+  $('menu').classList.toggle('open', open);
+  $('menuBtn').setAttribute('aria-expanded', String(open));
+  if (!open && inside) $('menuBtn').focus({ preventScroll: true });
+  $('nav').inert = !open;
+}
+const menuOpen = () => $('menu').classList.contains('open');
+$('menuBtn').addEventListener('click', () => setMenu(!menuOpen()));
+$('nav').addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('pointerdown', e => { if (menuOpen() && !$('menu').contains(e.target)) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen()) { setMenu(false); $('menuBtn').focus(); } });
+
 /* ---------- 수정 창 ---------- */
 let editing;
 function openEdit(id) {
