@@ -42,7 +42,7 @@
   <div class="cardh"><h2 id="alertsH">마감 알림</h2><button id="fold" type="button">접기</button></div>
   <ul id="alertList"></ul>
   <p id="alertNone" class="empty">임박한 마감이 없습니다.</p>
-  <label class="when">알림 시작
+  <label class="when">기본 알림 시작
     <select id="alertDays"><option value="0">마감 당일부터</option><option value="1">1일 전부터</option><option value="3">3일 전부터</option><option value="7">7일 전부터</option></select>
   </label>
 </section>
@@ -75,9 +75,13 @@
       <label>마감일<input id="eDue" type="date"></label>
       <div class="row wrap" id="chips"></div>
     </div>
+    <div id="eLeadRow" class="duerow" role="group" aria-labelledby="eLeadL">
+      <span id="eLeadL" class="lbl">마감 임박 표시</span>
+      <div class="row wrap" id="leads"></div>
+      <label id="eDaysRow" class="days">마감 <input id="eDays" type="number" inputmode="numeric" min="0" max="365" step="1" aria-label="마감 며칠 전부터 표시할지"> 일 전부터</label>
+    </div>
     <div id="eMarks" class="marks">
       <label class="chk"><input id="eImp" type="checkbox"> 중요한 일</label>
-      <label class="chk" title="날짜는 남기고 알림, 마감 임박, D-day에서 뺍니다"><input id="eQuiet" type="checkbox"> 마감 표시하지 않기</label>
     </div>
     <label id="eNoteRow">메모<textarea id="eNote" rows="2" maxlength="5000"></textarea></label>
     <div class="row">

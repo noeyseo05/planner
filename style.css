@@ -253,7 +253,9 @@ nav{overflow-x:auto;scrollbar-width:none}
 .done-group[open] summary{margin-bottom:8px}
 /* 할 일 창의 표시 옵션 */
 .marks{display:flex;flex-wrap:wrap;gap:10px 22px}.marks[hidden]{display:none}.marks .chk{margin:0}
-.chk:has(:disabled){opacity:.45}.chk :disabled,.chk:has(:disabled){cursor:not-allowed}
+.duerow[hidden],.days[hidden]{display:none!important}
+.lbl{font-size:14px;color:var(--sub)}
+dialog label.days{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}.days input{width:84px;text-align:center;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:8px 10px;font-family:inherit}
 /* 뉴스바 화살표로 여는 목록 */
 .log-dialog{width:min(620px,calc(100vw - 24px));max-height:min(80dvh,720px);overflow:auto;padding:0}
 .log-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:24px 26px 12px;background:var(--card)}

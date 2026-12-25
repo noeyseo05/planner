@@ -38,6 +38,7 @@ const keyOf = (span, d) => span === 'year' ? String(d.getFullYear()) : span === 
 const shift = (span, d, n) => span === 'year' ? new Date(d.getFullYear() + n, 0, 1) : span === 'month' ? new Date(d.getFullYear(), d.getMonth() + n, 1) : plus(d, 7 * n);
 
 /* ---------- 데이터 ---------- */
+const validLead = n => Number.isInteger(n) && n >= 0 && n <= 365;
 const validDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && iso(parse(s)) === s;
 function clean(raw) {
   const out = {};
@@ -46,7 +47,7 @@ function clean(raw) {
     if (v.gone) { out[id] = { gone: true, at: v.at }; continue; }
     if (typeof v.title !== 'string' || typeof v.type !== 'string') continue;
     const base = { title: v.title, done: !!v.done, at: v.at, made: Number(v.made) || 0 };
-    if (v.type === 'task') out[id] = { type: 'task', ...base, due: validDate(v.due) ? v.due : '', imp: !!v.imp, quiet: !!v.quiet, note: String(v.note || ''), doneAt: Number(v.doneAt) || 0 };
+    if (v.type === 'task') out[id] = { type: 'task', ...base, due: validDate(v.due) ? v.due : '', imp: !!v.imp, quiet: !!v.quiet, lead: validLead(v.lead) ? v.lead : null, note: String(v.note || ''), doneAt: Number(v.doneAt) || 0 };
     else if (v.type === 'goal' && ['year', 'month', 'week'].includes(v.span)) out[id] = { type: 'goal', ...base, span: v.span, key: String(v.key) };
     else if (v.type === 'memo') out[id] = { type: 'memo', ...base, note: String(v.note || '') };
     else if (!['task', 'goal'].includes(v.type)) out[id] = v; // 더 새로운 버전이 만든 항목은 지우지 않고 보존
@@ -108,9 +109,12 @@ function toast(msg, label, fn) {
   t.replaceChildren(h('span', {}, msg), ...(label ? [h('button', { type: 'button', onclick: () => { t.hidden = true; fn(); } }, label)] : []));
   t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
-// '마감 표시하지 않기'를 켠 일은 날짜만 남고 알림·마감 임박·D-day에서 빠짐
+// '표시 안 함'(quiet)을 고른 일은 날짜만 남고 알림·마감 임박·D-day에서 빠짐
+// lead: 이 할 일만의 '마감 임박' 시작일(며칠 전). null이면 종 버튼의 기본값을 따름
+const leadOf = t => t.lead ?? alertDays;
+const leadName = n => n === 0 ? '당일' : `${n}일 전`;
 const hasDue = t => !!t.due && !t.quiet;
-function tone(t) { if (t.done || !hasDue(t)) return ''; const n = until(t.due); return n <= 0 ? 'late' : n <= 3 ? 'soon' : ''; }
+function tone(t) { if (t.done || !hasDue(t)) return ''; const n = until(t.due); return n <= 0 ? 'late' : n <= leadOf(t) ? 'soon' : ''; }
 function dday(t) { const n = until(t.due); return n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`; }
 
 function row(x, showDate = true, ns = '') {
@@ -306,7 +310,7 @@ function route() {
 let alertDays = [0, 1, 3, 7].includes(Number(localStorage.getItem(K_DAYS) ?? 3)) ? Number(localStorage.getItem(K_DAYS) ?? 3) : 3;
 let folded = { day: '', ids: [] }, opened = ''; // '' | 'auto' | 'manual'
 try { const f = JSON.parse(localStorage.getItem(K_FOLD)); if (f && Array.isArray(f.ids)) folded = f; } catch { /* 저장된 값이 없으면 펼침 */ }
-const alerts = () => tasks().filter(x => !x.done && hasDue(x) && until(x.due) <= alertDays);
+const alerts = () => tasks().filter(x => !x.done && isUrgent(x));
 function renderAlerts() {
   const xs = alerts(), n = xs.length;
   if (opened === 'auto' && !n) opened = '';
@@ -337,7 +341,7 @@ function headline(x) {
   const n = until(x.due);
   return n < 0 ? ` 마감이 ${-n}일 지났습니다` : n === 0 ? ' 오늘이 마감입니다' : n <= 14 ? ` 마감까지 ${n}일 남았습니다` : ` ${md(parse(x.due))} 마감입니다`;
 }
-const isUrgent = x => hasDue(x) && until(x.due) <= alertDays;
+const isUrgent = x => hasDue(x) && until(x.due) <= leadOf(x);
 const isNews = x => !x.done && (x.imp || isUrgent(x)); // 뉴스바, 목록, 메인 카드가 같은 기준을 씀
 const newsTag = x => !isUrgent(x) ? '중요' : until(x.due) < 0 ? '기한 지남' : '마감 임박';
 // 뉴스바 화살표로 여는 목록: 날짜 · 라벨 · 내용이 이어지는 타임라인
@@ -414,13 +418,34 @@ function showForm(id, x) {
   $('eSave').textContent = id ? '저장' : '추가';
   $('eDel').hidden = !id;
   for (const r of ['eDueRow', 'eNoteRow', 'eMarks']) $(r).hidden = !t;
-  $('eTitle').value = x.title; $('eDue').value = x.due || ''; $('eNote').value = x.note || ''; $('eImp').checked = !!x.imp; $('eQuiet').checked = !!x.quiet;
+  $('eTitle').value = x.title; $('eDue').value = x.due || ''; $('eNote').value = x.note || ''; $('eImp').checked = !!x.imp; setLead(x);
   drawChips(); $('edit').showModal(); if (!id) $('eTitle').focus();
 }
 function openEdit(id) { const x = items[id]; if (x && !x.gone) showForm(id, x); }
 function openAdd(due = '') { showForm(null, { type: 'task', title: '', due }); }
+// 마감 임박 표시: '' 기본, 숫자 며칠 전, 'custom' 직접 입력, 'off' 표시 안 함
+const LEADS = [0, 1, 3, 7, 14];
+let lead = '';
+function setLead(x) {
+  lead = x.quiet ? 'off' : x.lead == null ? '' : LEADS.includes(x.lead) ? x.lead : 'custom';
+  $('eDays').value = lead === 'custom' ? x.lead : '';
+}
+function drawLeads() {
+  const on = !$('eDueRow').hidden && !!$('eDue').value; // 마감일이 있을 때만 고를 수 있음
+  $('eLeadRow').hidden = !on;
+  $('eDaysRow').hidden = $('eDays').disabled = !on || lead !== 'custom';
+  const opts = [['', `기본(${leadName(alertDays)})`], ...LEADS.map(n => [n, leadName(n)]), ['custom', '직접 입력'], ['off', '표시 안 함']];
+  $('leads').replaceChildren(...opts.map(([v, n]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(lead === v), onclick: () => {
+    lead = v; drawLeads(); if (v === 'custom') $('eDays').focus(); else $('leads').querySelector('[aria-pressed=true]').focus();
+  } }, n)));
+}
+function leadFields() {
+  if (!$('eDue').value) return { quiet: false, lead: null };
+  const n = lead === 'custom' ? ($('eDays').value === '' ? null : Number($('eDays').value)) : lead;
+  return { quiet: lead === 'off', lead: validLead(n) ? n : null };
+}
 function drawChips() {
-  $('eQuiet').disabled = !$('eDue').value; // 마감일이 있을 때만 고를 수 있음
+  drawLeads();
   const t = today(), opts = [['오늘', iso(t)], ['내일', iso(plus(t, 1))], ['일주일 뒤', iso(plus(t, 7))], ['날짜 없음', '']];
   $('chips').replaceChildren(...opts.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String($('eDue').value === v), onclick: () => { $('eDue').value = v; drawChips(); } }, n)));
 }
@@ -428,7 +453,7 @@ $('eDue').addEventListener('input', drawChips);
 $('addBtn').addEventListener('click', () => view === 'memo' ? openMemo(null) : openAdd());
 $('editForm').addEventListener('submit', e => {
   e.preventDefault(); const title = $('eTitle').value.trim(); if (!title) return;
-  const fields = { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked, quiet: !!$('eDue').value && $('eQuiet').checked };
+  const fields = { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked, ...leadFields() };
   $('edit').close();
   if (!editing) { put(newId(), { type: 'task', ...fields, done: false, doneAt: 0, made: Date.now() }); return toast('할 일을 추가했습니다.'); }
   const x = items[editing];
