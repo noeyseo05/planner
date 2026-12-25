@@ -2,7 +2,7 @@
 // 일정 데이터는 이 공개 저장소가 아니라 아래의 비공개 저장소에 저장됩니다.
 const REPO = 'noeyseo05/planner-data', FILE = 'data.json';
 const API = 'https://api.github.com/repos/' + REPO;
-const K_ITEMS = 'planner.items', K_TOKEN = 'planner.token';
+const K_ITEMS = 'planner.items', K_TOKEN = 'planner.token', K_DAYS = 'planner.alertDays', K_FOLD = 'planner.folded';
 const $ = id => document.getElementById(id);
 
 /* ---------- 날짜 ---------- */
@@ -90,12 +90,15 @@ function toast(msg, label, fn) {
 function tone(t) { if (t.done || !t.due) return ''; const n = until(t.due); return n <= 0 ? 'late' : n <= 3 ? 'soon' : ''; }
 function dday(t) { const n = until(t.due); return n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`; }
 
-function row(x, showDate = true) {
+function row(x, showDate = true, ns = '') {
   const task = x.type === 'task';
   return h('li', { class: 'item' + (x.done ? ' done' : '') },
-    h('input', { type: 'checkbox', checked: x.done, 'aria-label': `${x.title} 완료`, 'data-f': 'c' + x.id,
-      onchange: e => put(x.id, { done: e.target.checked, ...(task ? { doneAt: e.target.checked ? Date.now() : 0 } : {}) }) }),
-    h('button', { type: 'button', 'data-f': 'b' + x.id, onclick: () => openEdit(x.id) }, x.title, x.note ? h('small', {}, x.note.split('\n')[0]) : null),
+    h('input', { type: 'checkbox', checked: x.done, 'aria-label': `${x.title} 완료`, 'data-f': ns + 'c' + x.id,
+      onchange: e => {
+        put(x.id, { done: e.target.checked, ...(task ? { doneAt: e.target.checked ? Date.now() : 0 } : {}) });
+        if (ns) toast('완료했습니다.', '되돌리기', () => put(x.id, { done: false, doneAt: 0 }));
+      } }),
+    h('button', { type: 'button', 'data-f': ns + 'b' + x.id, onclick: () => openEdit(x.id) }, x.title, x.note ? h('small', {}, x.note.split('\n')[0]) : null),
     x.imp && !x.done ? h('span', { class: 'star' }, '중요') : null,
     task && showDate && x.due ? h('span', { class: 'tag ' + tone(x), title: x.due }, x.done ? md(parse(x.due)) : dday(x)) : null);
 }
@@ -116,7 +119,7 @@ function goalCard(span, d, title) {
     } }, h('input', { type: 'text', maxlength: 200, placeholder: '계획 추가', 'aria-label': `${title} 추가`, 'data-f': 'g' + span }), h('button', { type: 'submit' }, '추가')),
     current && prev.length ? h('button', { type: 'button', class: 'carry', onclick: () => prev.forEach(g => put(g.id, { key })) }, `${last} 못 끝낸 계획 ${prev.length}개 가져오기`) : null);
 }
-function pickDay(s) { $('qDue').value = s; $('qTitle').focus(); }
+const pickDay = s => openAdd(s);
 function headNav(span, title, sub) {
   const go = n => { cursor = n ? shift(span, cursor, n) : today(); render(); };
   return h('div', { class: 'head' }, h('h1', {}, title), sub ? h('span', { class: 'meta' }, sub) : null,
@@ -151,7 +154,7 @@ const views = {
     const seg = [['open', '진행 중'], ['imp', '중요'], ['done', '완료']];
     const xs = tasks().filter(x => filter === 'done' ? x.done : !x.done && (filter !== 'imp' || x.imp));
     const out = [h('div', { class: 'head' }, h('h1', {}, '할 일'), h('div', { class: 'seg' }, seg.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(filter === k), 'data-f': 's' + k, onclick: () => { filter = k; render(); } }, n))))];
-    if (!xs.length) return [...out, h('p', { class: 'empty' }, filter === 'done' ? '아직 완료한 일이 없습니다.' : filter === 'imp' ? '중요 표시한 일이 없습니다.' : '남은 할 일이 없습니다. 위 입력창에서 추가하세요.')];
+    if (!xs.length) return [...out, h('p', { class: 'empty' }, filter === 'done' ? '아직 완료한 일이 없습니다.' : filter === 'imp' ? '중요 표시한 일이 없습니다.' : '남은 할 일이 없습니다.')];
     if (filter === 'done') return [...out, h('section', { class: 'card' }, list(xs.sort((a, b) => b.doneAt - a.doneAt)))];
     const g = [['기한 지남', n => n < 0], ['오늘', n => n === 0], ['7일 이내', n => n > 0 && n <= 7], ['그 이후', n => n > 7], ['마감일 없음', n => n === null]];
     return [...out, ...g.map(([name, ok]) => [name, xs.filter(x => ok(x.due ? until(x.due) : null))]).filter(([, a]) => a.length)
@@ -195,6 +198,7 @@ function render() {
   const drafts = [...main.querySelectorAll('.add input')].filter(i => i.value).map(i => [i.dataset.f, i.value]);
   $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === view ? 'page' : null, 'data-f': 'n' + k }, n)));
   main.replaceChildren(...views[view]());
+  renderAlerts();
   const at = k => [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === k);
   for (const [k, v] of drafts) { const i = at(k); if (i) i.value = v; }
   if (f) { const e = at(f); if (e) e.focus({ preventScroll: true }); }
@@ -210,6 +214,33 @@ function route() {
   view = next; render(); window.scrollTo(0, 0);
 }
 
+/* ---------- 마감 알림 ---------- */
+// 접어 두어도 새 알림이 생기거나 날짜가 바뀌면 다시 펼쳐짐
+let alertDays = [0, 1, 3, 7].includes(Number(localStorage.getItem(K_DAYS) ?? 3)) ? Number(localStorage.getItem(K_DAYS) ?? 3) : 3;
+let folded = { day: '', ids: [] }, opened = ''; // '' | 'auto' | 'manual'
+try { const f = JSON.parse(localStorage.getItem(K_FOLD)); if (f && Array.isArray(f.ids)) folded = f; } catch { /* 저장된 값이 없으면 펼침 */ }
+const alerts = () => tasks().filter(x => !x.done && x.due && until(x.due) <= alertDays);
+function renderAlerts() {
+  const xs = alerts(), n = xs.length;
+  if (opened === 'auto' && !n) opened = '';
+  if (!opened && n && (folded.day !== iso(today()) || xs.some(x => !folded.ids.includes(x.id)))) opened = 'auto';
+  const open = !!opened;
+  $('alerts').hidden = !open; $('bell').setAttribute('aria-expanded', String(open));
+  $('bell').setAttribute('aria-label', n ? `마감 알림 ${n}개` : '마감 알림');
+  $('badge').hidden = !n; $('badge').textContent = n > 99 ? '99+' : n;
+  $('alertsH').textContent = n ? `마감 알림 ${n}개` : '마감 알림';
+  $('alertList').replaceChildren(...xs.map(x => row(x, true, 'a'))); $('alertNone').hidden = n > 0;
+  document.title = n ? `(${n}) 플래너` : '플래너';
+}
+function fold() {
+  opened = ''; folded = { day: iso(today()), ids: alerts().map(x => x.id) };
+  localStorage.setItem(K_FOLD, JSON.stringify(folded)); renderAlerts();
+}
+$('bell').addEventListener('click', () => { if ($('alerts').hidden) { opened = 'manual'; renderAlerts(); window.scrollTo(0, 0); } else fold(); });
+$('fold').addEventListener('click', () => { fold(); $('bell').focus(); });
+$('alertDays').value = String(alertDays);
+$('alertDays').addEventListener('change', e => { opened = 'manual'; alertDays = Number(e.target.value); localStorage.setItem(K_DAYS, e.target.value); renderAlerts(); });
+
 /* ---------- 펼침 메뉴 ---------- */
 function setMenu(open) {
   const inside = $('nav').contains(document.activeElement);
@@ -224,31 +255,39 @@ $('nav').addEventListener('click', e => { if (e.target.closest('a')) setMenu(fal
 document.addEventListener('pointerdown', e => { if (menuOpen() && !$('menu').contains(e.target)) setMenu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen()) { setMenu(false); $('menuBtn').focus(); } });
 
-/* ---------- 수정 창 ---------- */
-let editing;
-function openEdit(id) {
-  const x = items[id]; if (!x || x.gone) return;
-  editing = id; const t = x.type === 'task';
-  $('editH').textContent = t ? '할 일 수정' : '계획 수정';
+/* ---------- 추가·수정 창 ---------- */
+let editing = null;
+function showForm(id, x) {
+  const t = x.type === 'task';
+  editing = id;
+  $('editH').textContent = !id ? '할 일 추가' : t ? '할 일 수정' : '계획 수정';
+  $('eTitleL').textContent = id ? '제목' : '무엇을 해야 하나요?';
+  $('eSave').textContent = id ? '저장' : '추가';
+  $('eDel').hidden = !id;
   for (const r of ['eDueRow', 'eNoteRow', 'eImpRow']) $(r).hidden = !t;
   $('eTitle').value = x.title; $('eDue').value = x.due || ''; $('eNote').value = x.note || ''; $('eImp').checked = !!x.imp;
-  $('edit').showModal();
+  drawChips(); $('edit').showModal(); if (!id) $('eTitle').focus();
 }
+function openEdit(id) { const x = items[id]; if (x && !x.gone) showForm(id, x); }
+function openAdd(due = '') { showForm(null, { type: 'task', title: '', due }); }
+function drawChips() {
+  const t = today(), opts = [['오늘', iso(t)], ['내일', iso(plus(t, 1))], ['일주일 뒤', iso(plus(t, 7))], ['날짜 없음', '']];
+  $('chips').replaceChildren(...opts.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String($('eDue').value === v), onclick: () => { $('eDue').value = v; drawChips(); } }, n)));
+}
+$('eDue').addEventListener('input', drawChips);
+$('addBtn').addEventListener('click', () => openAdd());
 $('editForm').addEventListener('submit', e => {
   e.preventDefault(); const title = $('eTitle').value.trim(); if (!title) return;
-  const x = items[editing]; $('edit').close();
+  const fields = { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked };
+  $('edit').close();
+  if (!editing) { put(newId(), { type: 'task', ...fields, done: false, doneAt: 0, made: Date.now() }); return toast('할 일을 추가했습니다.'); }
+  const x = items[editing];
   if (!x || x.gone) return toast('다른 기기에서 삭제된 항목입니다.');
-  put(editing, x.type === 'task' ? { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked } : { title });
+  put(editing, x.type === 'task' ? fields : { title });
 });
 $('eDel').addEventListener('click', () => { $('edit').close(); if (items[editing] && !items[editing].gone) remove(editing); });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
-$('quick').addEventListener('submit', e => {
-  e.preventDefault(); const title = $('qTitle').value.trim(); if (!title) return;
-  put(newId(), { type: 'task', title, due: $('qDue').value, imp: $('qImp').checked, note: '', done: false, doneAt: 0, made: Date.now() });
-  $('quick').reset(); $('qTitle').focus();
-  if (view !== 'today' && view !== 'tasks') toast('할 일을 추가했습니다.');
-});
 
 /* ---------- GitHub 동기화 ---------- */
 let token = localStorage.getItem(K_TOKEN) || '', status = '', bad = false, busy = null, timer;
@@ -324,7 +363,7 @@ $('unlink').addEventListener('click', unlink);
 $('wipe').addEventListener('click', async () => {
   if (!confirm('이 브라우저의 일정과 토큰을 지웁니다. 동기화하지 않은 내용은 복구할 수 없습니다. 계속할까요?')) return;
   if (busy) await busy;
-  unlink(); items = {}; localStorage.removeItem(K_ITEMS); render(); $('settings').close();
+  unlink(); items = {}; localStorage.removeItem(K_ITEMS); localStorage.removeItem(K_FOLD); render(); $('settings').close();
 });
 $('export').addEventListener('click', () => {
   const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ version: 1, items }, null, 1)], { type: 'application/json' })), download: `planner-${iso(today())}.json` });

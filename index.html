@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&amp;family=Jua&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -21,27 +21,39 @@
     <button id="menuBtn" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
     <div class="slide"><nav id="nav" aria-label="보기 전환" inert></nav></div>
   </div>
-  <button id="syncBtn" class="sync" type="button"></button>
+  <div class="right">
+    <button id="syncBtn" class="sync" type="button"></button>
+    <button id="bell" class="bell" type="button" aria-label="마감 알림" aria-expanded="false" aria-controls="alerts">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+      <span id="badge" class="badge" hidden></span>
+    </button>
+  </div>
 </header>
-<form id="quick" class="quick" autocomplete="off">
-  <input id="qTitle" type="text" maxlength="200" placeholder="할 일 추가" aria-label="할 일" required>
-  <input id="qDue" type="date" aria-label="마감일">
-  <label class="chk"><input id="qImp" type="checkbox"> 중요</label>
-  <button class="primary" type="submit">추가</button>
-</form>
+<section id="alerts" class="card alerts" aria-labelledby="alertsH" hidden>
+  <div class="cardh"><h2 id="alertsH">마감 알림</h2><button id="fold" type="button">접기</button></div>
+  <ul id="alertList"></ul>
+  <p id="alertNone" class="empty">임박한 마감이 없습니다.</p>
+  <label class="when">알림 시작
+    <select id="alertDays"><option value="0">마감 당일부터</option><option value="1">1일 전부터</option><option value="3">3일 전부터</option><option value="7">7일 전부터</option></select>
+  </label>
+</section>
 <main id="main"></main>
+<button id="addBtn" class="fab primary" type="button"><span aria-hidden="true">+</span> 할 일 추가</button>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <dialog id="edit" aria-labelledby="editH">
   <form id="editForm" autocomplete="off">
     <h2 id="editH">할 일 수정</h2>
-    <label>제목<input id="eTitle" type="text" maxlength="200" required></label>
-    <label id="eDueRow">마감일<input id="eDue" type="date"></label>
-    <label id="eNoteRow">메모<textarea id="eNote" rows="4" maxlength="5000"></textarea></label>
+    <label><span id="eTitleL">제목</span><input id="eTitle" type="text" maxlength="200" required></label>
+    <div id="eDueRow" class="duerow">
+      <label>마감일<input id="eDue" type="date"></label>
+      <div class="row wrap" id="chips"></div>
+    </div>
     <label id="eImpRow" class="chk"><input id="eImp" type="checkbox"> 중요한 일</label>
+    <label id="eNoteRow">메모<textarea id="eNote" rows="2" maxlength="5000"></textarea></label>
     <div class="row">
       <button id="eDel" class="danger" type="button">삭제</button><span class="grow"></span>
-      <button data-close type="button">취소</button><button class="primary" type="submit">저장</button>
+      <button data-close type="button">취소</button><button id="eSave" class="primary" type="submit">저장</button>
     </div>
   </form>
 </dialog>
@@ -75,6 +87,6 @@
   <div class="row end"><button data-close type="button">닫기</button></div>
 </dialog>
 <noscript>이 플래너는 JavaScript가 필요합니다.</noscript>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
