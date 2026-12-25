@@ -64,7 +64,7 @@
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
 </div>
-<button id="addBtn" class="fab primary" type="button"><span aria-hidden="true">+</span> 할 일 추가</button>
+<button id="addBtn" class="fab primary" type="button"><span aria-hidden="true">+</span><b id="addLabel">할 일 추가</b></button>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <dialog id="edit" aria-labelledby="editH">
@@ -81,6 +81,15 @@
       <button id="eDel" class="danger" type="button">삭제</button><span class="grow"></span>
       <button data-close type="button">취소</button><button id="eSave" class="primary" type="submit">저장</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="memo" class="memo-dialog" aria-labelledby="memoH">
+  <form id="memoForm" autocomplete="off">
+    <h2 id="memoH">메모</h2>
+    <label>제목<input id="mTitle" type="text" maxlength="200" placeholder="없어도 됩니다"></label>
+    <label>내용<textarea id="mNote" rows="12" maxlength="20000"></textarea></label>
+    <div class="row"><button id="mDel" class="danger" type="button">삭제</button><span class="grow"></span><button class="primary" type="submit">저장</button></div>
   </form>
 </dialog>
 

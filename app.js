@@ -44,10 +44,12 @@ function clean(raw) {
   for (const [id, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
     if (!/^[\w-]{1,64}$/.test(id) || !v || !Number.isFinite(v.at)) continue;
     if (v.gone) { out[id] = { gone: true, at: v.at }; continue; }
-    if (typeof v.title !== 'string') continue;
+    if (typeof v.title !== 'string' || typeof v.type !== 'string') continue;
     const base = { title: v.title, done: !!v.done, at: v.at, made: Number(v.made) || 0 };
     if (v.type === 'task') out[id] = { type: 'task', ...base, due: validDate(v.due) ? v.due : '', imp: !!v.imp, note: String(v.note || ''), doneAt: Number(v.doneAt) || 0 };
     else if (v.type === 'goal' && ['year', 'month', 'week'].includes(v.span)) out[id] = { type: 'goal', ...base, span: v.span, key: String(v.key) };
+    else if (v.type === 'memo') out[id] = { type: 'memo', ...base, note: String(v.note || '') };
+    else if (!['task', 'goal'].includes(v.type)) out[id] = v; // 더 새로운 버전이 만든 항목은 지우지 않고 보존
   }
   return out;
 }
@@ -170,8 +172,7 @@ const views = {
         }))),
       h('div', { class: 'two' },
         h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '마감 임박'), h('span', { class: 'meta' }, '7일 이내')), list(soon, '7일 안에 마감되는 일이 없습니다.')),
-        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.'))),
-      h('div', { class: 'three' }, goalCard('week', t, '이번 주 계획'), goalCard('month', t, '이번 달 계획'), goalCard('year', t, '올해 계획'))];
+        h('section', { class: 'card' }, h('div', { class: 'cardh' }, h('h2', {}, '중요한 일')), list(imp, '중요 표시한 일이 없습니다.')))];
   },
   tasks() {
     const seg = [['open', '진행 중'], ['imp', '중요'], ['done', '완료']];
@@ -221,12 +222,22 @@ const views = {
       })), goalCard('year', cursor, '연간 계획'))];
   }
 };
-const NAMES = { today: '오늘', tasks: '할 일', week: '주별', month: '월별', year: '연별' };
+views.memo = () => {
+  const ms = all('memo').sort((a, b) => b.at - a.at);
+  return [h('div', { class: 'head' }, h('h1', {}, '메모'), ms.length ? h('span', { class: 'meta' }, `${ms.length}개, 최근 수정 순`) : null),
+    ms.length ? h('div', { class: 'memos' }, ms.map(m => {
+      const d = new Date(m.at), lines = m.note.split('\n'), name = m.title || lines.find(l => l.trim()) || '메모';
+      return h('button', { type: 'button', class: 'card memo', 'data-f': 'o' + m.id, onclick: () => openMemo(m.id) },
+        m.title ? h('strong', {}, name) : null, m.note ? h('span', { class: 'body' }, m.note) : null, h('span', { class: 'meta' }, `${d.getFullYear() === today().getFullYear() ? '' : d.getFullYear() + '년 '}${md(d)}`));
+    })) : h('p', { class: 'empty' }, '아직 메모가 없습니다. 오른쪽 아래 버튼으로 첫 메모를 적어 보세요.')];
+};
+const NAMES = { today: '오늘', tasks: '할 일', week: '주별', month: '월별', year: '연별', memo: '메모' };
 function render() {
   const main = $('main'), f = document.activeElement && document.activeElement.dataset.f;
   const drafts = [...main.querySelectorAll('.add input')].filter(i => i.value).map(i => [i.dataset.f, i.value]);
   $('nav').replaceChildren(...Object.entries(NAMES).map(([k, n]) => h('a', { href: '#' + k, 'aria-current': k === view ? 'page' : null, 'data-f': 'n' + k }, n)));
   main.replaceChildren(...views[view]());
+  $('addLabel').textContent = view === 'memo' ? '메모 추가' : '할 일 추가';
   renderAlerts();
   const at = k => [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === k);
   for (const [k, v] of drafts) { const i = at(k); if (i) i.value = v; }
@@ -351,7 +362,7 @@ function drawChips() {
   $('chips').replaceChildren(...opts.map(([n, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String($('eDue').value === v), onclick: () => { $('eDue').value = v; drawChips(); } }, n)));
 }
 $('eDue').addEventListener('input', drawChips);
-$('addBtn').addEventListener('click', () => openAdd());
+$('addBtn').addEventListener('click', () => view === 'memo' ? openMemo(null) : openAdd());
 $('editForm').addEventListener('submit', e => {
   e.preventDefault(); const title = $('eTitle').value.trim(); if (!title) return;
   const fields = { title, due: $('eDue').value, note: $('eNote').value.trim(), imp: $('eImp').checked };
@@ -364,6 +375,26 @@ $('editForm').addEventListener('submit', e => {
 $('eDel').addEventListener('click', () => { $('edit').close(); if (items[editing] && !items[editing].gone) remove(editing); });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
+
+/* ---------- 메모 창: 어떤 방법으로 닫아도 저장 ---------- */
+let memoId = null, memoDrop = false;
+function openMemo(id) {
+  const m = id ? items[id] : { title: '', note: '' }; if (!m || m.gone) return;
+  memoId = id; memoDrop = false;
+  $('memoH').textContent = id ? '메모' : '새 메모'; $('mDel').hidden = !id;
+  $('mTitle').value = m.title; $('mNote').value = m.note;
+  $('memo').showModal(); $('mNote').focus(); $('mNote').setSelectionRange(m.note.length, m.note.length);
+}
+$('memo').addEventListener('close', () => {
+  if (memoDrop) { if (items[memoId] && !items[memoId].gone) remove(memoId); return; }
+  const title = $('mTitle').value.trim(), note = $('mNote').value.trimEnd(), old = memoId && items[memoId];
+  if (!title && !note) { if (old && !old.gone) remove(memoId); return; }
+  if (old && !old.gone && old.title === title && old.note === note) return;
+  put(old && !old.gone ? memoId : newId(), { type: 'memo', title, note, done: false, made: old && old.made || Date.now() });
+  toast('메모를 저장했습니다.');
+});
+$('memoForm').addEventListener('submit', e => { e.preventDefault(); $('memo').close(); });
+$('mDel').addEventListener('click', () => { memoDrop = true; $('memo').close(); });
 
 /* ---------- GitHub 동기화 ---------- */
 let token = localStorage.getItem(K_TOKEN) || '', status = '', bad = false, busy = null, timer;
